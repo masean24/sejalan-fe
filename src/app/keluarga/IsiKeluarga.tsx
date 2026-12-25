@@ -102,6 +102,8 @@ export function IsiKeluarga() {
               />
             </div>
 
+            <p className="t-kecil text-teks-redup">Masukan hanya bisa dikirim sekali. Periksa lagi isinya sebelum mengirim.</p>
+
             {galat ? (
               <p role="alert" className="t-kecil rounded-kontrol bg-buruk-pucat p-3.5 text-buruk">
                 {galat}

@@ -235,6 +235,23 @@ test("ruang vendor tetap terbuka saat batas pemakaian habis, dan kodenya tidak a
   expect(alamat.join()).not.toContain(kode);
 });
 
+test("keluarga dan pasangan diberi tahu bahwa tautan masukan hanya untuk sekali kirim", async ({ page }) => {
+  const kode = "KODE-UJI-KELUARGA-0001";
+  await page.route("**/api-sejalan/**/tautan-keluarga", (rute) =>
+    rute.fulfill({ json: { ok: true, data: { pihak_id: "k1", nama: "Orang Tua", kode, berlaku_sampai: "2027-01-01T00:00:00.000Z", catatan: "" } } }),
+  );
+  const keterangan = page.getByText("Satu tautan hanya bisa dipakai untuk sekali kirim.");
+  await page.goto("/profil");
+  await expect(keterangan).toBeVisible();
+  await page.getByLabel("Nama pihak keluarga").fill("Orang Tua");
+  await tombol(page, "Buat tautan").click();
+  await expect(page.getByText(`/keluarga?kode=${kode}`)).toBeVisible();
+  await expect(keterangan).toBeVisible();
+
+  await page.goto(`/keluarga?kode=${kode}`);
+  await expect(page.getByText("Masukan hanya bisa dikirim sekali.")).toBeVisible();
+});
+
 test("dua perangkat menyetujui pilihan yang sama, lalu rencana terkunci", async ({ page, browser, request }) => {
   const { b, tautan, tutup } = await duaPerangkat(browser, page);
   // undangan sekali pakai

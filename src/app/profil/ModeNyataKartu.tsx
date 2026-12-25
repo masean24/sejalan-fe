@@ -173,6 +173,7 @@ export function ModeNyataKartu() {
 
         <div className="flex flex-col gap-2.5 rounded-kontrol bg-permukaan-2 p-3.5">
           <span className="t-kecil font-semibold">Undang masukan keluarga (tanpa login)</span>
+          <p className="t-mini text-teks-redup">Satu tautan hanya bisa dipakai untuk sekali kirim.</p>
           {tautanKeluarga ? (
             <div className="flex flex-col gap-2">
               <p className="t-mini break-all rounded-kontrol bg-permukaan px-3 py-2 font-mono">{urlKeluarga}</p>
