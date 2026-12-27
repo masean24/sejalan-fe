@@ -22,7 +22,7 @@ async function bukaPesan(page: Page) {
 /** Sampai semua katering membalas dan agen selesai membandingkan. */
 async function sampaiBanding(page: Page) {
   await bukaPesan(page);
-  await tombol(page, "Tanya tiga katering").click();
+  await tombol(page, "Siapkan draf pesan").click();
   await tombol(page, "Setujui untuk berdua").click();
   await tombol(page, "Kirim ke tiga katering").click();
   await hasilSiap(page);
@@ -31,7 +31,7 @@ async function sampaiBanding(page: Page) {
 test("tiga katering ditanyai bersama, dan tiap tahap tetap ada setelah dimuat ulang", async ({ page }) => {
   await bukaPesan(page);
   await page.reload();
-  await tombol(page, "Tanya tiga katering").click();
+  await tombol(page, "Siapkan draf pesan").click();
   await expect(page.getByRole("heading", { name: "Pertanyaan untuk tiga katering" })).toBeVisible();
   await page.reload();
   const dituju = page.getByRole("list", { name: "Katering yang akan ditanyai" });
@@ -64,7 +64,7 @@ test("tiga katering ditanyai bersama, dan tiap tahap tetap ada setelah dimuat ul
 
 test("satu katering dikeluarkan, dan yang lain tetap bisa dikirim", async ({ page }) => {
   await bukaPesan(page);
-  await tombol(page, "Tanya tiga katering").click();
+  await tombol(page, "Siapkan draf pesan").click();
   await tombol(page, "Setujui semua sebagai Laki-Laki").click();
   await tombol(page, `Keluarkan ${PAWON}`).click();
   await expect(page.getByRole("heading", { name: "Pertanyaan untuk dua katering" })).toBeVisible();
@@ -83,14 +83,14 @@ test("satu katering dikeluarkan, dan yang lain tetap bisa dikirim", async ({ pag
 
 test("semua katering dikeluarkan mengembalikan pilihan awal", async ({ page }) => {
   await bukaPesan(page);
-  await tombol(page, "Tanya tiga katering").click();
+  await tombol(page, "Siapkan draf pesan").click();
   for (const nama of [RASA, PAWON, SAJI]) await tombol(page, `Keluarkan ${nama}`).click();
-  await expect(tombol(page, "Tanya tiga katering")).toBeVisible();
+  await expect(tombol(page, "Siapkan draf pesan")).toBeVisible();
 });
 
 test("tombol kirim di dua tab hanya mengirim sekali", async ({ page, context }) => {
   await bukaPesan(page);
-  await tombol(page, "Tanya tiga katering").click();
+  await tombol(page, "Siapkan draf pesan").click();
   await tombol(page, "Setujui untuk berdua").click();
   await expect(tombol(page, "Kirim ke tiga katering")).toBeVisible();
   const lain = await context.newPage();
@@ -158,7 +158,7 @@ test("kota tanpa beberapa katering simulasi langsung memakai satu pesan", async 
   await tombol(page, "Setujui untuk berdua").click();
   await expect(page).toHaveURL(/\/pesan$/);
   await expect(tombol(page, "Setujui untuk berdua")).toBeVisible();
-  await expect(tombol(page, "Tanya tiga katering")).toHaveCount(0);
+  await expect(tombol(page, "Siapkan draf pesan")).toHaveCount(0);
 });
 
 for (const tema of ["light", "dark"] as const) {
@@ -171,9 +171,9 @@ for (const tema of ["light", "dark"] as const) {
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
     };
     await bukaPesan(page);
-    await expect(tombol(page, "Tanya tiga katering")).toBeVisible();
+    await expect(tombol(page, "Siapkan draf pesan")).toBeVisible();
     await periksa();
-    await tombol(page, "Tanya tiga katering").click();
+    await tombol(page, "Siapkan draf pesan").click();
     await expect(tombol(page, "Setujui untuk berdua")).toBeVisible();
     await periksa();
     await tombol(page, "Setujui untuk berdua").click();

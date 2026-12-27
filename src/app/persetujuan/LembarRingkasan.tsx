@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import type { RingkasanKeluarga } from "@/data/tipe";
-import { labelNilaiBiaya, namaBiaya } from "@/data/turunan";
+import { biayaGedungTampil, labelNilaiBiaya, namaBiaya } from "@/data/turunan";
 import { BarisNilai } from "@/komponen/ui/Kartu";
 import { rupiahSingkat } from "@/lib/format";
 
@@ -19,6 +19,7 @@ export function KepalaRingkasan({ ringkasan }: { ringkasan: RingkasanKeluarga })
 
 /** Isi ringkasan untuk keluarga. Dipakai panel di layar dan lembar cetak, supaya keduanya selalu sama. */
 export function IsiRingkasan({ ringkasan }: { ringkasan: RingkasanKeluarga }) {
+  const gedung = biayaGedungTampil(ringkasan.skenario[0], ringkasan.biaya_gedung);
   return (
     <>
       <p className="t-kecil flex items-center gap-2.5 rounded-kontrol bg-aman-pucat p-3.5 text-aman">
@@ -28,6 +29,11 @@ export function IsiRingkasan({ ringkasan }: { ringkasan: RingkasanKeluarga }) {
 
       <div className="flex flex-col gap-2 print:block print:space-y-2">
         <h3 className="t-h3 break-after-avoid">Perbandingan skenario</h3>
+        {gedung > 0 ? (
+          <div className={`${KARTU} bg-permukaan-2 print:border print:border-garis`}>
+            <BarisNilai label="Sewa venue / gedung (termasuk di total pesta)" nilai={rupiahSingkat(gedung)} />
+          </div>
+        ) : null}
         <ul className="flex flex-col gap-2 print:block print:space-y-2">
           {ringkasan.skenario.map((s) => (
             <li key={s.id} className={`${KARTU} bg-permukaan-2 print:border print:border-garis`}>

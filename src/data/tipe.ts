@@ -1,5 +1,5 @@
 /**
- * Bentuk data dari backend sejalan-be, kontrak versi 2.1.0
+ * Bentuk data dari backend sejalan-be, kontrak versi 2.4.0
  * (GET /api/kontrak). Hanya bagian yang dipakai website.
  * Uang = bilangan bulat rupiah. Persen dan bunga = basis poin (700 = 7%).
  */
@@ -62,6 +62,7 @@ export type RencanaKpr = {
 export type PengaturanPesta = {
   target_tamu: number;
   harga_per_tamu: number;
+  biaya_gedung?: number;
   kebutuhan_lain: number;
   kota_kab: string;
   batas_tunggu_bulan: number;
@@ -84,6 +85,7 @@ export type Skenario = {
   alasan: string;
   detail_hitung: {
     biaya_brosur: number;
+    biaya_gedung?: number;
     biaya_tambahan: number;
     sanggup_dibayar: boolean;
     lewat_batas_tunggu: boolean;
@@ -532,6 +534,7 @@ export type RingkasanKeluarga = {
   versi: number;
   kota_kab: string;
   target_tamu: number;
+  biaya_gedung?: number;
   batas_tunggu_bulan: number;
   pihak: Pihak[];
   skenario: Skenario[];
@@ -544,4 +547,75 @@ export type RingkasanKeluarga = {
   persetujuan_versi_terkini: Persetujuan[];
   catatan_privasi: string;
   dibuat_pada: string;
+};
+
+export type KandidatVendorSimulasi = {
+  id: string;
+  nama: string;
+  kategori: Kategori;
+  kota_kab: string;
+  simulasi: boolean;
+  perkiraan_total_min: number | null;
+  perkiraan_total_maks: number | null;
+  masuk_kriteria: boolean | null;
+  alasan_kriteria: string;
+  bisa_ditanyai_bersama: boolean;
+};
+
+export type AcuanVendorNyata = {
+  nama_item: string;
+  kategori: Kategori;
+  satuan: string;
+  harga_min: number;
+  harga_maks: number;
+  perkiraan_total_min: number;
+  perkiraan_total_maks: number;
+  masuk_kriteria: boolean | null;
+  alasan_kriteria: string;
+  status: string;
+  sumber_url: string;
+  diambil_pada: string;
+  catatan: string;
+};
+
+export type KombinasiPaket = {
+  nama_paket: string;
+  estimasi_min: number;
+  estimasi_maks: number;
+  sesuai_batas: boolean;
+  rincian: {
+    kategori: string;
+    nama_item: string;
+    perkiraan: number;
+    status: string;
+    sumber_url: string;
+    catatan: string;
+  }[];
+};
+
+export type OpsiVendor = {
+  rencana_id: string;
+  kota_kab: string;
+  jumlah_tamu: number;
+  mode_demo: boolean;
+  batas_anggaran_pesta: number | null;
+  harga_per_tamu_rencana: number;
+  biaya_gedung_rencana: number;
+  kebutuhan_lain_rencana: number;
+  kandidat_simulasi: KandidatVendorSimulasi[];
+  acuan_vendor_nyata: AcuanVendorNyata[];
+  kombinasi_paket: KombinasiPaket[];
+};
+
+export type VendorPilihanAgen = {
+  vendor_nama: string;
+  kategori?: Kategori;
+  saluran?: SaluranPesan;
+  email_tujuan?: string;
+};
+
+export type OpsiJalankanAgen = {
+  jumlah_vendor?: number;
+  vendor_ids?: string[];
+  vendor_pilihan?: VendorPilihanAgen;
 };

@@ -20,6 +20,7 @@ import { DataKalian } from "./DataKalian";
 import { KatalogRumahPanel } from "./KatalogRumahPanel";
 import { MasukanPihak, PANEL_MASUKAN, type DrafMasukan } from "./MasukanPihak";
 import { ModeNyataKartu } from "./ModeNyataKartu";
+import { PerkiraanGedungPanel } from "./PerkiraanGedungPanel";
 
 /** Isian di bawah "Atur lebih rinci". Sudah punya nilai awal, jadi tidak wajib dibuka. */
 const KOLOM_RINCI = ["tipe_rumah", "tenor_tahun", "tenor_bulan"];
@@ -200,8 +201,13 @@ function Formulir() {
                 <IsianAngka kolom="target_tamu" label="Jumlah tamu" satuan="tamu" maks={5000} disabled={mati} nilai={pesta.target_tamu} onUbah={(n) => setPesta((s) => ({ ...s, target_tamu: n }))} />
                 <IsianPilihan label="Lokasi" pilihan={PILIHAN_WILAYAH} disabled={mati} nilai={pesta.kota_kab} onUbah={(n) => setPesta((s) => ({ ...s, kota_kab: n }))} />
                 <IsianAngka label="Harga per tamu" {...rupiah} nilai={pesta.harga_per_tamu} onUbah={(n) => setPesta((s) => ({ ...s, harga_per_tamu: n }))} />
-                <IsianAngka label="Kebutuhan lain" {...rupiah} nilai={pesta.kebutuhan_lain} onUbah={(n) => setPesta((s) => ({ ...s, kebutuhan_lain: n }))} />
+                <IsianAngka kolom="biaya_gedung" label="Sewa venue / gedung" {...rupiah} nilai={pesta.biaya_gedung ?? 0} onUbah={(n) => setPesta((s) => ({ ...s, biaya_gedung: n }))} />
+                <IsianAngka label="Kebutuhan lain (dekor, WO, rias, dll.)" {...rupiah} nilai={pesta.kebutuhan_lain} onUbah={(n) => setPesta((s) => ({ ...s, kebutuhan_lain: n }))} />
               </div>
+              {isianPesta.ubah.biaya_gedung !== undefined ? (
+                <p className="t-kecil text-teks-redup">Mengubah sewa venue / gedung akan menaikkan versi rencana dan mengulang persetujuan.</p>
+              ) : null}
+              <PerkiraanGedungPanel kota={pesta.kota_kab} tamu={pesta.target_tamu} mati={mati} onPakai={(n) => setPesta((s) => ({ ...s, biaya_gedung: n }))} />
             </Kartu>
             <Kartu judul="Rencana rumah">
               <p className="text-teks-redup">Dipakai untuk melihat dampak pesta ke rencana beli rumah (KPR, cash bertahap, atau tunai). Ini simulasi, bukan anjuran membeli rumah.</p>

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useEffectEvent, useM
 import { ALAMAT_API } from "@/konfigurasi";
 import { rapikanChatVendor } from "@/lib/teks-vendor";
 import { isianDari, kolomBentrok, sasaranSaran, saranTawar, type UbahanIsian } from "./isian-profil";
-import { GalatApi, KODE_TERPUTUS, buatKlienLangsung, type BuatRencanaBaru, type FilterKatalog, type Klien, type Masukan } from "./klien";
+import { GalatApi, KODE_TERPUTUS, buatKlienLangsung, type BuatRencanaBaru, type FilterKatalog, type FilterOpsiVendor, type Klien, type Masukan } from "./klien";
 import { klienTanpaNama } from "./nama-peran";
 import { KUNCI_RENCANA_AKTIF, PEMBUKA_TAMU_BARU, ambilDenganAwal, ambilIsi, buka, sasaranAwal, simpanSasaran, type Sasaran } from "./pembuka";
 import { keluarSesi, sesiBaruSajaBerganti, sesiTamu, siapkanPustakaLogin, tamuBaru, tokenTersimpan } from "./sesi";
@@ -28,6 +28,8 @@ import type {
   LangkahAgen,
   NadaNegosiasi,
   Objek,
+  OpsiJalankanAgen,
+  OpsiVendor,
   Penawaran,
   PerbandinganKatering,
   PesanVendor,
@@ -121,9 +123,10 @@ type NilaiRencana = {
   buatTautanKeluarga: (nama?: string) => Promise<TautanKeluarga | null>;
   buatKodePortalVendor: () => Promise<InfoPortalVendor | null>;
   ambilKatalogRumah: (filter?: FilterKatalog) => Promise<HasilKatalogRumah | null>;
+  ambilOpsiVendor: (filter?: FilterOpsiVendor) => Promise<OpsiVendor | null>;
   ambilRingkasanKeluarga: () => Promise<RingkasanKeluarga | null>;
-  /** Tanpa `jumlahVendor`, permintaan terakhir diulang. Draf yang belum dikirim ditarik dulu bila jumlahnya disebut. */
-  jalankanAgen: (jumlahVendor?: number) => Promise<boolean>;
+  /** Tanpa `opsi`, permintaan terakhir diulang. Draf yang belum dikirim ditarik dulu bila `opsi` disebut. */
+  jalankanAgen: (opsi?: number | OpsiJalankanAgen) => Promise<boolean>;
   tanyaJawab: TanyaJawab | null;
   tanyaKopilot: (pertanyaan: string, nada?: NadaNegosiasi) => Promise<void>;
   /** Berhenti menunggu jawaban agen. */
@@ -234,8 +237,8 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
   const berjalan = useRef<Promise<unknown> | null>(null);
   const nomorMuat = useRef(0);
   const penghenti = useRef<AbortController | null>(null);
-  /** Jumlah vendor yang terakhir diminta, supaya "Coba lagi" mengulang permintaan yang sama. */
-  const jumlahDiminta = useRef(1);
+  /** Opsi permintaan agen yang terakhir dipakai, supaya "Coba lagi" mengulang permintaan yang sama. */
+  const opsiAgenTerakhir = useRef<number | OpsiJalankanAgen | undefined>(undefined);
   /** Pencarian rumah yang sedang berjalan, supaya pemuatan berikutnya tidak mengulanginya. */
   const cariRumah = useRef("");
   /** Versi server yang bentroknya sudah diberitahukan. Menyimpan lagi berarti pengguna tetap memakai angkanya. */
@@ -449,6 +452,17 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
     setAcaraLive([]);
   }, []);
 
+  const ambilOpsiVendor = useCallback(async (filter?: FilterOpsiVendor): Promise<OpsiVendor | null> => {
+    const d = terkini.current.data;
+    if (!d) return null;
+    try {
+      const klien = await ambilKlien();
+      return await klien.opsiVendor(d.rencana.id, filter);
+    } catch {
+      return null;
+    }
+  }, []);
+
   const modeNyata = data?.rencana.mode_demo === false;
   const kunciHitungan = data ? `${data.rencana.id}-${data.rencana.versi}` : "";
   const bandingan = useMemo(() => tempelan.filter((x) => x.kunci === kunciHitungan).map((x) => x.hasil), [tempelan, kunciHitungan]);
@@ -557,6 +571,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
           return null;
         }
       },
+      ambilOpsiVendor,
       ambilRingkasanKeluarga: async () => {
         const d = terkini.current.data;
         if (!d) return null;
@@ -568,8 +583,8 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
           return null;
         }
       },
-      jalankanAgen: (jumlahVendor) => {
-        if (jumlahVendor) jumlahDiminta.current = jumlahVendor;
+      jalankanAgen: (opsi) => {
+        if (opsi !== undefined) opsiAgenTerakhir.current = opsi;
         setCatatanVendor(null);
         setGalatAgen(null);
         setAgenTerputus(false);
@@ -578,16 +593,16 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
           "agen",
           async (klien, d) => {
             const lamaDraf = d.rencana.status === "MENUNGGU_IZIN_KIRIM" ? pesanAktif(d.rencana) : undefined;
-            if (jumlahVendor && lamaDraf) await suara(klien, d.rencana, "pesan_vendor", ditujuPesan(lamaDraf), "ubah");
+            if (opsi !== undefined && lamaDraf) await suara(klien, d.rencana, "pesan_vendor", ditujuPesan(lamaDraf), "ubah");
             const menyusun = d.rencana.status === "MENYUSUN_PESAN" || lamaDraf !== undefined;
             const h = await klien.jalankanAgenStream(
               d.rencana.id,
               (acara) => {
                 setAcaraLive((lalu) => [...lalu.slice(-40), acara]);
               },
-              menyusun ? jumlahDiminta.current : 1,
+              menyusun ? opsiAgenTerakhir.current : undefined,
             );
-            jumlahDiminta.current = 1;
+            opsiAgenTerakhir.current = undefined;
             terapkanHasilAgen(h);
             // Skenario pertama dihitung ulang dari isian pasangan, supaya angka yang keliru ditulis AI tidak pernah tampil.
             if (ALAMAT_API && d.rencana.status === "DRAF") await klien.hitungSkenario(d.rencana.id).catch(() => undefined);
@@ -671,7 +686,11 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
           }
           let gagal: unknown = null;
           try {
-            if (p.pesta) await klien.simpanPesta(id, { ...server.pesta, ...p.pesta });
+            if (p.pesta) {
+              const isiPesta = { ...server.pesta, ...p.pesta };
+              if (terbaru.biaya_gedung === undefined && p.pesta.biaya_gedung === undefined) delete isiPesta.biaya_gedung;
+              await klien.simpanPesta(id, isiPesta);
+            }
             if (p.profil) await klien.simpanProfil(id, { ...server.profil, ...p.profil });
             if (p.kpr) await klien.simpanKpr(id, { ...server.kpr, ...p.kpr });
             for (const m of p.masukan ?? []) await klien.simpanMasukan(id, m);
@@ -811,6 +830,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
     terapkanHasilAgen,
     simpanSaran,
     kosongkanHasilAgen,
+    ambilOpsiVendor,
   ]);
 
   return <Konteks.Provider value={nilai}>{children}</Konteks.Provider>;

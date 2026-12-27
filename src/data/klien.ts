@@ -17,6 +17,8 @@ import type {
   LangkahAgen,
   NadaNegosiasi,
   Objek,
+  OpsiJalankanAgen,
+  OpsiVendor,
   Penawaran,
   PengaturanPesta,
   PerbandinganKatering,
@@ -53,6 +55,7 @@ export type BuatRencanaBaru = {
   batas_tunggu_bulan?: number;
   target_tamu?: number;
   harga_per_tamu?: number;
+  biaya_gedung?: number;
   kebutuhan_lain?: number;
   nama_calon_a?: string;
   nama_calon_b?: string;
@@ -63,6 +66,45 @@ export type FilterKatalog = {
   skema?: JenisHunian;
   harga_maks?: number;
 };
+export type FilterOpsiVendor = {
+  kategori?: Kategori;
+  jumlah_tamu?: number;
+};
+
+/** Validasi dan susun body untuk POST /agen/jalankan dan /agen/stream agar kompatibel dengan kontrak v2.4.0. */
+export function susunIsiAgen(opsi?: number | OpsiJalankanAgen): Record<string, unknown> {
+  if (typeof opsi === "number") return opsi > 1 ? { jumlah_vendor: opsi } : {};
+  if (!opsi) return {};
+  if (opsi.vendor_ids?.length && opsi.vendor_pilihan) {
+    throw new GalatApi("DATA_TIDAK_VALID", "Pilih salah satu: vendor simulasi atau vendor pilihan sendiri.", 400);
+  }
+  if (opsi.vendor_ids?.length) {
+    const ids = [...new Set(opsi.vendor_ids)];
+    if (ids.length > 3) {
+      throw new GalatApi("DATA_TIDAK_VALID", "Pilih paling banyak 3 vendor sekaligus.", 400);
+    }
+    return { vendor_ids: ids };
+  }
+  if (opsi.vendor_pilihan) {
+    const vendor_nama = opsi.vendor_pilihan.vendor_nama.trim();
+    const email_tujuan = opsi.vendor_pilihan.email_tujuan?.trim();
+    if (vendor_nama.length < 2) {
+      throw new GalatApi("DATA_TIDAK_VALID", "Nama vendor minimal 2 huruf.", 400);
+    }
+    if (opsi.vendor_pilihan.saluran === "email_resend" && !email_tujuan) {
+      throw new GalatApi("DATA_TIDAK_VALID", "Alamat email vendor wajib diisi untuk pengiriman lewat email.", 400);
+    }
+    return {
+      vendor_pilihan: {
+        vendor_nama,
+        ...(opsi.vendor_pilihan.kategori ? { kategori: opsi.vendor_pilihan.kategori } : {}),
+        ...(opsi.vendor_pilihan.saluran ? { saluran: opsi.vendor_pilihan.saluran } : {}),
+        ...(opsi.vendor_pilihan.saluran === "email_resend" && email_tujuan ? { email_tujuan } : {}),
+      },
+    };
+  }
+  return (opsi.jumlah_vendor ?? 1) > 1 ? { jumlah_vendor: opsi.jumlah_vendor } : {};
+}
 
 /** Semua yang dibutuhkan website dari backend. Dipenuhi oleh backend asli dan oleh data contoh. */
 export interface Klien {
@@ -85,6 +127,7 @@ export interface Klien {
   komparasiSkemaRumah(id: string): Promise<KomparasiSkemaRumah>;
   katalogRumah(filter?: FilterKatalog): Promise<HasilKatalogRumah>;
   rumahTerdekat(id: string): Promise<HasilRumahTerdekat>;
+  opsiVendor(id: string, filter?: FilterOpsiVendor): Promise<OpsiVendor>;
   ringkasanKeluarga(id: string): Promise<RingkasanKeluarga>;
   subsidi(r: Rencana): Promise<CekSubsidi>;
   vendor(kota: string): Promise<Vendor[]>;
@@ -117,9 +160,13 @@ export interface Klien {
   aturUlang(id: string): Promise<unknown>;
   /** Hapus permanen beserta isinya. Hanya pembuat rencana. */
   hapusRencana(id: string): Promise<unknown>;
-  /** `jumlahVendor` lebih dari satu meminta agen menyiapkan pesan untuk beberapa katering simulasi sekaligus. */
-  jalankanAgen(id: string, jumlahVendor?: number): Promise<HasilAgen>;
-  jalankanAgenStream(id: string, onAcara?: (a: AcaraStreamAgen) => void, jumlahVendor?: number): Promise<HasilAgen>;
+  /** `opsi` menerima angka `jumlah_vendor` lama atau objek `OpsiJalankanAgen` (`vendor_ids` / `vendor_pilihan`). */
+  jalankanAgen(id: string, opsi?: number | OpsiJalankanAgen): Promise<HasilAgen>;
+  jalankanAgenStream(
+    id: string,
+    onAcaraAtauOpsi?: ((a: AcaraStreamAgen) => void) | OpsiJalankanAgen,
+    opsi?: number | OpsiJalankanAgen,
+  ): Promise<HasilAgen>;
   tanyaKopilot(id: string, pertanyaan: string, opsi?: { sebagai_pihak_id?: string | null; nada_negosiasi?: NadaNegosiasi }): Promise<HasilKopilot>;
   tanyaKopilotStream(
     id: string,
@@ -292,7 +339,6 @@ export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fe
   }
 
   const r = (id: string, akhir = "") => `/rencana/${id}${akhir}`;
-  const isiAgen = (jumlahVendor = 1) => (jumlahVendor > 1 ? { jumlah_vendor: jumlahVendor } : {});
   return {
     async bukaRencana(sudahAda) {
       const daftar = sudahAda ?? (await panggil<{ daftar: { id: string }[] }>("GET", "/rencana")).daftar;
@@ -326,6 +372,13 @@ export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fe
       return panggil("GET", `/rumah/katalog${qs ? `?${qs}` : ""}`, undefined, {}, true, true);
     },
     rumahTerdekat: (id) => panggil("GET", r(id, "/rumah-terdekat")),
+    opsiVendor: (id, filter) => {
+      const q = new URLSearchParams();
+      if (filter?.kategori) q.set("kategori", filter.kategori);
+      if (filter?.jumlah_tamu !== undefined) q.set("jumlah_tamu", String(filter.jumlah_tamu));
+      const qs = q.toString();
+      return panggil("GET", r(id, `/opsi-vendor${qs ? `?${qs}` : ""}`));
+    },
     ringkasanKeluarga: (id) => panggil("GET", r(id, "/ringkasan-keluarga")),
     subsidi: (x) => {
       const q = new URLSearchParams({
@@ -361,8 +414,12 @@ export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fe
     bukaVersiBaru: (id) => panggil("POST", r(id, "/buka-versi-baru"), {}),
     aturUlang: (id) => panggil("POST", r(id, "/atur-ulang"), {}),
     hapusRencana: (id) => panggil("DELETE", r(id)),
-    jalankanAgen: (id, jumlahVendor) => panggil("POST", r(id, "/agen/jalankan"), isiAgen(jumlahVendor)),
-    jalankanAgenStream: (id, onAcara, jumlahVendor) => panggilStream(r(id, "/agen/stream"), isiAgen(jumlahVendor), r(id, "/agen/jalankan"), onAcara),
+    jalankanAgen: async (id, opsi) => panggil("POST", r(id, "/agen/jalankan"), susunIsiAgen(opsi)),
+    jalankanAgenStream: async (id, onAcaraAtauOpsi, opsi) => {
+      const onAcara = typeof onAcaraAtauOpsi === "function" ? onAcaraAtauOpsi : undefined;
+      const arg = typeof onAcaraAtauOpsi === "function" ? opsi : onAcaraAtauOpsi;
+      return panggilStream(r(id, "/agen/stream"), susunIsiAgen(arg), r(id, "/agen/jalankan"), onAcara);
+    },
     tanyaKopilot: (id, pertanyaan, opsi) => panggil("POST", r(id, "/agen/tanya"), { pertanyaan, ...opsi }),
     tanyaKopilotStream: (id, pertanyaan, opsi, onAcara, hentikan) =>
       panggilStream(r(id, "/agen/tanya/stream"), { pertanyaan, ...opsi }, r(id, "/agen/tanya"), onAcara, hentikan),
