@@ -29,7 +29,8 @@ const KATERING: KateringUji[] = [
   },
   {
     vendor_nama: "Saji Wening Prasmanan (Simulasi)", status: "belum_pasti", bisa_dipilih: true, harga_per_tamu: 150_000, harga_paket: 45_000_000, biaya_tambahan: 0, total: 45_000_000,
-    belum_jelas: ["Biaya listrik pemanas dan kebersihan menyesuaikan kondisi gedung di hari H ya Kak."],
+    // AI bisa mencatat satu kalimat sebagai dua biaya, yaitu listrik dan kebersihan
+    belum_jelas: Array(2).fill("Biaya listrik pemanas dan kebersihan menyesuaikan kondisi gedung di hari H ya Kak."),
     catatan: ["Ada biaya yang disebut tanpa angka, jadi totalnya masih bisa naik.", "Vendor belum menulis soal pajak dan layanan. Tanyakan dulu."],
     isi: "Halo Kak, prasmanan kami Rp150.000 per tamu. Biaya listrik pemanas dan kebersihan menyesuaikan kondisi gedung di hari H ya Kak.",
   },

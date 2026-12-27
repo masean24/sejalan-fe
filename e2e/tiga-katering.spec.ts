@@ -56,7 +56,8 @@ test("tiga katering ditanyai bersama, dan tiap tahap tetap ada setelah dimuat ul
   await expect(kartu(page, RASA)).toContainText("Rp75.000.000");
   await expect(kartu(page, RASA)).toContainText("Dipakai");
   await expect(kartu(page, SAJI)).toContainText("Rp45.000.000 belum pasti");
-  await expect(kartu(page, SAJI)).toContainText("Biaya listrik pemanas dan kebersihan menyesuaikan kondisi gedung");
+  // satu kalimat vendor bisa berisi dua biaya, tetapi kutipannya cukup tampil sekali
+  await expect(kartu(page, SAJI).getByText("Biaya listrik pemanas dan kebersihan menyesuaikan kondisi gedung")).toHaveCount(1);
   await expect(page.getByText("Usaha di daftar ini tidak ditanyai dan tidak ikut membalas.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Total tiap katering" })).not.toContainText("Prasmanan Contoh Nyata");
 });

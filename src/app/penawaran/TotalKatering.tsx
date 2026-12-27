@@ -93,7 +93,8 @@ function KartuKatering({ v, tamu, bisaGanti, mati, menyimpan, onPakai }: { v: Ka
       {v.belum_jelas.length ? (
         <div className="t-kecil flex flex-col gap-1.5">
           <p className="font-semibold">Belum jelas</p>
-          {v.belum_jelas.map((x) => (
+          {/* satu kalimat vendor bisa tercatat sebagai beberapa biaya */}
+          {[...new Set(v.belum_jelas)].map((x) => (
             <q key={x} className="wrap-break-word">
               {x}
             </q>
