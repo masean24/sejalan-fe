@@ -7,7 +7,8 @@
   "batas_tunggu_bulan": 20,
   "target_tamu": 300,
   "harga_per_tamu": 200000,
-  "kebutuhan_lain": 60000000,
+  "biaya_gedung": 25000000,
+  "kebutuhan_lain": 35000000,
   "jumlah_susun_ulang": 0,
   "kedaluwarsa": "2026-12-29T16:40:02.12605+00:00",
   "dibuat": "2026-12-22T16:40:02.12605+00:00",
@@ -97,6 +98,7 @@
    "detail_hitung": {
     "benturan": [],
     "biaya_brosur": 100000000,
+    "biaya_gedung": 25000000,
     "status_waktu": "terhitung",
     "dampak_kausal": {
      "ringkasan": "Perubahan biaya Rp0 tidak mengubah target waktu siap KPR (16 bulan).",
@@ -150,6 +152,7 @@
    "detail_hitung": {
     "benturan": [],
     "biaya_brosur": 110000000,
+    "biaya_gedung": 25000000,
     "status_waktu": "terhitung",
     "dampak_kausal": {
      "ringkasan": "Perubahan biaya Rp0 tidak mengubah target waktu siap KPR (18 bulan).",
@@ -203,6 +206,7 @@
    "detail_hitung": {
     "benturan": [],
     "biaya_brosur": 120000000,
+    "biaya_gedung": 25000000,
     "status_waktu": "terhitung",
     "dampak_kausal": {
      "ringkasan": "Perubahan biaya Rp0 tidak mengubah target waktu siap KPR (20 bulan).",
@@ -258,6 +262,7 @@
    "detail_hitung": {
     "benturan": [],
     "biaya_brosur": 100000000,
+    "biaya_gedung": 25000000,
     "status_waktu": "terhitung",
     "dampak_kausal": {
      "ringkasan": "Biaya tambahan Rp8.500.000 menunda kesiapan dana awal KPR selama 2 bulan (dari 16 menjadi 18 bulan).",
@@ -311,6 +316,7 @@
    "detail_hitung": {
     "benturan": [],
     "biaya_brosur": 110000000,
+    "biaya_gedung": 25000000,
     "status_waktu": "terhitung",
     "dampak_kausal": {
      "ringkasan": "Biaya tambahan Rp10.000.000 menunda kesiapan dana awal KPR selama 2 bulan (dari 18 menjadi 20 bulan).",
@@ -380,6 +386,7 @@
      }
     ],
     "biaya_brosur": 120000000,
+    "biaya_gedung": 25000000,
     "status_waktu": "terhitung",
     "dampak_kausal": {
      "ringkasan": "Biaya tambahan Rp15.000.000 menunda kesiapan dana awal KPR selama 3 bulan (dari 20 menjadi 23 bulan).",

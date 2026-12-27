@@ -9,7 +9,8 @@ import type { HasilRumahTerdekat } from "./tipe";
 export const RINCIAN_BIAYA = {
   dasar: [
     { label: "Katering", nilai: 60_000_000 },
-    { label: "Kebutuhan lain", nilai: 60_000_000 },
+    { label: "Sewa venue / gedung", nilai: 25_000_000 },
+    { label: "Kebutuhan lain", nilai: 35_000_000 },
   ],
   brosur: 120_000_000,
   tambahan: [

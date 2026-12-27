@@ -4,7 +4,7 @@ import { Building2, Check, CircleHelp, Sparkles, TriangleAlert, Users } from "lu
 import { useRouter } from "next/navigation";
 import { useAgenOtomatis, useDataRencana } from "@/data/rencana";
 import type { CekSubsidi, Komparasi, KomparasiSkemaRumah, RencanaKpr } from "@/data/tipe";
-import { LABEL_KONDISI_RUMAH, LABEL_SKEMA_HUNIAN, benturanUnik, isianLengkap, keteranganBunga, pihakDenganPeran, setujuBerdua, skenarioTarget, sudahSetuju } from "@/data/turunan";
+import { LABEL_KONDISI_RUMAH, LABEL_SKEMA_HUNIAN, benturanUnik, biayaGedungTampil, isianLengkap, keteranganBunga, pihakDenganPeran, setujuBerdua, skenarioTarget, sudahSetuju } from "@/data/turunan";
 import { AgenGagal } from "@/komponen/kerangka/AgenGagal";
 import { AgenBekerja } from "@/komponen/kerangka/AgenBerjalan";
 import { AktivitasAgen } from "@/komponen/kerangka/AktivitasAgen";
@@ -104,6 +104,7 @@ function Isi() {
       <ul className="grid gap-3 md:grid-cols-3 md:gap-5">
         {r.skenario.map((s, i) => {
           const dipilih = s.id === target?.id;
+          const gedung = biayaGedungTampil(s, r.biaya_gedung);
           return (
             <li key={s.id}>
               <Kartu tunda={i * 0.08} className={`h-full ${dipilih ? "border-[2.5px] border-merek" : ""}`}>
@@ -116,6 +117,7 @@ function Isi() {
                   <p className={`t-angka ${s.detail_hitung.sanggup_dibayar ? (dipilih ? "text-merek" : "") : "text-buruk"}`}>{rupiahSingkat(s.biaya_pesta)}</p>
                 </div>
                 <Garis />
+                {gedung > 0 ? <BarisNilai label="Sewa venue / gedung" nilai={rupiahSingkat(gedung)} /> : null}
                 <BarisNilai label="Sisa dana" nilai={rupiahSingkat(s.sisa_dana)} />
                 <BarisNilai
                   label="Dana awal rumah siap"

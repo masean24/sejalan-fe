@@ -1,5 +1,5 @@
 import { persenDariBp, rupiahSingkat } from "@/lib/format";
-import type { Benturan, Biaya, Calon, HasilKopilot, HasilManual, JenisHunian, Kategori, KondisiRumah, Objek, Penawaran, PesanVendor, Pihak, Rencana, RencanaKpr, RuangPortalVendor, Skenario, SkorTransparansi, StatusRencana, Vendor } from "./tipe";
+import type { Benturan, Biaya, Calon, HasilKopilot, HasilManual, JenisHunian, KandidatVendorSimulasi, Kategori, KondisiRumah, Objek, Penawaran, PesanVendor, Pihak, Rencana, RencanaKpr, RuangPortalVendor, Skenario, SkorTransparansi, StatusRencana, Vendor } from "./tipe";
 
 /** Pembacaan data rencana untuk tampilan. Tidak ada hitungan uang di sini. */
 
@@ -353,3 +353,50 @@ export function asalSumber(j: Pick<HasilKopilot, "alat_dipanggil" | "data_simula
 /** Kalimat dari backend dipakai, kecuali yang terlalu teknis untuk pengguna. */
 export const kalimatLangkah = (l: { sub_tugas: string; alat: string }) =>
   l.sub_tugas.includes("(input manual)") ? "Membongkar chat vendor yang ditempel" : l.sub_tugas.startsWith("Eksekusi alat") ? (NAMA_ALAT[l.alat] ?? l.sub_tugas) : l.sub_tugas;
+
+export const LABEL_KATEGORI_VENDOR: Record<Kategori, string> = {
+  gedung: "Gedung / venue",
+  katering: "Katering",
+  wo: "Wedding organizer",
+  dekorasi: "Dekorasi",
+  dokumentasi: "Dokumentasi",
+  rias: "Rias",
+  lain: "Lainnya",
+};
+
+/** Biaya sewa venue / gedung dari rincian skenario atau pengaturan rencana. */
+export const biayaGedungTampil = (skenario?: Pick<Skenario, "detail_hitung">, rencanaBiayaGedung?: number): number =>
+  skenario?.detail_hitung.biaya_gedung ?? rencanaBiayaGedung ?? 0;
+
+/** Urutkan kandidat dari yang masuk kriteria (0), belum ada acuan (1), lalu melewati batas (2). */
+export function urutKandidatVendor(daftar: KandidatVendorSimulasi[]): KandidatVendorSimulasi[] {
+  const bobot = (masuk: boolean | null) => (masuk === true ? 0 : masuk === null ? 1 : 2);
+  return [...daftar].sort((a, b) => bobot(a.masuk_kriteria) - bobot(b.masuk_kriteria));
+}
+
+/** Aturan pencentangan vendor: maks 3 katering simulasi pada mode demo, selain itu satu vendor tanpa silang kategori. */
+export function bisaPilihKandidat(
+  kandidat: KandidatVendorSimulasi,
+  terpilihIds: string[],
+  daftar: KandidatVendorSimulasi[],
+  modeDemo: boolean,
+): boolean {
+  if (terpilihIds.includes(kandidat.id)) return true;
+  if (terpilihIds.length === 0) return true;
+  const terpilih = daftar.filter((v) => terpilihIds.includes(v.id));
+  if (terpilih.some((v) => v.kategori !== kandidat.kategori)) return false;
+  if (modeDemo && kandidat.kategori === "katering" && kandidat.bisa_ditanyai_bersama && terpilih.every((v) => v.bisa_ditanyai_bersama)) {
+    return terpilihIds.length < 3;
+  }
+  return false;
+}
+
+/** Pilihan bawaan: 2-3 katering simulasi bersama di mode demo, atau satu kandidat teratas. */
+export function pilihanAwalKandidat(daftar: KandidatVendorSimulasi[], modeDemo: boolean): string[] {
+  const urut = urutKandidatVendor(daftar);
+  if (modeDemo) {
+    const bersama = urut.filter((v) => v.kategori === "katering" && v.bisa_ditanyai_bersama);
+    if (bersama.length >= 2) return bersama.slice(0, 3).map((v) => v.id);
+  }
+  return urut.length > 0 ? [urut[0].id] : [];
+}

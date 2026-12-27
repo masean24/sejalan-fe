@@ -14,6 +14,7 @@ export function isianDari(r: Rencana): IsianServer {
     pesta: {
       target_tamu: r.target_tamu,
       harga_per_tamu: r.harga_per_tamu,
+      biaya_gedung: r.biaya_gedung ?? 0,
       kebutuhan_lain: r.kebutuhan_lain,
       kota_kab: r.kota_kab,
       batas_tunggu_bulan: r.batas_tunggu_bulan,
@@ -42,6 +43,7 @@ export type UbahanIsian = {
 const NAMA_KOLOM: Record<string, string> = {
   target_tamu: "Jumlah tamu",
   harga_per_tamu: "Harga per tamu",
+  biaya_gedung: "Sewa venue / gedung",
   kebutuhan_lain: "Kebutuhan lain",
   kota_kab: "Lokasi",
   batas_tunggu_bulan: "Batas menunggu dana rumah",
@@ -64,7 +66,7 @@ const NAMA_KOLOM: Record<string, string> = {
   bunga_lanjut_bp: "Bunga setelah promo",
   batas_rasio_bp: "Batas cicilan dari gaji",
 };
-const KOLOM_RUPIAH = new Set(["harga_per_tamu", "kebutuhan_lain", "tabungan", "dana_darurat", "setoran_bulanan", "gaji_gabungan", "cicilan_lain", "harga_rumah", "biaya_awal", "biaya_renovasi"]);
+const KOLOM_RUPIAH = new Set(["harga_per_tamu", "biaya_gedung", "kebutuhan_lain", "tabungan", "dana_darurat", "setoran_bulanan", "gaji_gabungan", "cicilan_lain", "harga_rumah", "biaya_awal", "biaya_renovasi"]);
 
 /** Kolom yang diubah pengguna, tetapi sementara itu juga diubah pasangannya menjadi angka lain. */
 export function kolomBentrok(ubah: UbahanIsian, server: IsianServer): string[] {

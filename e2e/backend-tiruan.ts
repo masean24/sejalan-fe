@@ -17,17 +17,20 @@ type Jawaban = { status?: number; data?: unknown; kode?: string; pesan?: string;
 const awal = rekaman as unknown as { rencana: Rencana; skenarioAwal: Skenario[]; skenarioAkhir: Skenario[]; pesan: PesanVendor; penawaran: Penawaran; riwayat: unknown[] };
 const rekamanKlien = buatKlienContoh(0);
 /** Tiga katering simulasi di Kab. Bogor dengan angka 300 tamu dari `sejalan-be`. Urut total terendah, yang belum pasti paling bawah. */
-type KateringUji = Omit<KateringDibandingkan, "pesan_id" | "penawaran_id" | "terpilih" | "diusulkan"> & { isi: string };
+type KateringUji = Omit<KateringDibandingkan, "pesan_id" | "penawaran_id" | "terpilih" | "diusulkan"> & { id: string; isi: string };
 const KATERING: KateringUji[] = [
   {
+    id: "11111111-1111-4111-8111-111111111101",
     vendor_nama: "Rasa Asri Catering (Simulasi)", status: "pasti", bisa_dipilih: true, harga_per_tamu: 200_000, harga_paket: 60_000_000, biaya_tambahan: 15_000_000, total: 75_000_000,
     belum_jelas: [], catatan: [], isi: awal.penawaran.isi_asli,
   },
   {
+    id: "11111111-1111-4111-8111-111111111102",
     vendor_nama: "Pawon Kirana Asih (Simulasi)", status: "pasti", bisa_dipilih: true, harga_per_tamu: 185_000, harga_paket: 55_500_000, biaya_tambahan: 21_655_000, total: 77_155_000,
     belum_jelas: [], catatan: [], isi: "Halo Kak, paket kami Rp185.000 per tamu. Belum termasuk layanan dan pajak 21%, sewa alat Rp10.000.000.",
   },
   {
+    id: "11111111-1111-4111-8111-111111111103",
     vendor_nama: "Saji Wening Prasmanan (Simulasi)", status: "belum_pasti", bisa_dipilih: true, harga_per_tamu: 150_000, harga_paket: 45_000_000, biaya_tambahan: 0, total: 45_000_000,
     // AI bisa mencatat satu kalimat sebagai dua biaya, yaitu listrik dan kebersihan
     belum_jelas: Array(2).fill("Biaya listrik pemanas dan kebersihan menyesuaikan kondisi gedung di hari H ya Kak."),
@@ -35,6 +38,11 @@ const KATERING: KateringUji[] = [
     isi: "Halo Kak, prasmanan kami Rp150.000 per tamu. Biaya listrik pemanas dan kebersihan menyesuaikan kondisi gedung di hari H ya Kak.",
   },
 ];
+const GEDUNG_SIMULASI = {
+  id: "22222222-2222-4222-8222-222222222201",
+  vendor_nama: "Aula Taman Teduh (Simulasi)",
+  kategori: "gedung" as const,
+};
 const semua = new Map<string, Simpanan>();
 
 const tolak = (status: number, kode: string, pesan: string): Jawaban => ({ status, kode, pesan });
@@ -47,7 +55,8 @@ function buat(pemilik: string, isi: Isi): Simpanan {
   r.id = id;
   r.mode_demo = !nyata;
   r.pihak = r.pihak.map((p) => ({ ...p, id: `${p.peran}-${id}`, nama: String((p.peran !== "keluarga" && isi[`nama_${p.peran}`]) || p.nama) }));
-  if (nyata) Object.assign(r, { profil_dana: null, rencana_kpr: null, target_tamu: isi.target_tamu ?? r.target_tamu });
+  if (typeof isi.biaya_gedung === "number") r.biaya_gedung = isi.biaya_gedung;
+  if (nyata) Object.assign(r, { profil_dana: null, rencana_kpr: null, target_tamu: isi.target_tamu ?? r.target_tamu, biaya_gedung: typeof isi.biaya_gedung === "number" ? isi.biaya_gedung : 0 });
   const s: Simpanan = { rencana: r, pemilik, pasangan: null, penawaran: [], undangan: "", portal: "" };
   semua.set(id, s);
   return s;
@@ -112,16 +121,152 @@ function pakaiKatering(s: Simpanan, nama: string | null) {
   s.penawaran = s.penawaran.map((p) => ({ ...p, dihitung: p.vendor_nama === (nama ?? KATERING[0].vendor_nama) }));
 }
 
-function jalankanAgen(s: Simpanan, jumlahVendor: number) {
+function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number) {
   const r = s.rencana;
+  const biayaGedung = r.biaya_gedung ?? 25_000_000;
+  if (r.kota_kab !== "Kab. Bogor") {
+    return {
+      rencana_id: r.id,
+      kota_kab: r.kota_kab,
+      jumlah_tamu: jumlahTamu,
+      mode_demo: r.mode_demo !== false,
+      batas_anggaran_pesta: 120_000_000,
+      harga_per_tamu_rencana: r.harga_per_tamu,
+      biaya_gedung_rencana: biayaGedung,
+      kebutuhan_lain_rencana: r.kebutuhan_lain,
+      kandidat_simulasi: [],
+      acuan_vendor_nyata: [],
+      kombinasi_paket: [],
+    };
+  }
+  const kandidatSemua = [
+    ...KATERING.map((k) => ({
+      id: k.id,
+      nama: k.vendor_nama,
+      kategori: "katering" as const,
+      kota_kab: r.kota_kab,
+      simulasi: true,
+      perkiraan_total_min: k.total,
+      perkiraan_total_maks: k.total,
+      masuk_kriteria: k.status === "pasti",
+      alasan_kriteria: k.status === "pasti" ? "Masih di dalam batas anggaran pesta." : "Ada biaya yang belum pasti.",
+      bisa_ditanyai_bersama: r.mode_demo !== false,
+    })),
+    {
+      id: GEDUNG_SIMULASI.id,
+      nama: GEDUNG_SIMULASI.vendor_nama,
+      kategori: "gedung" as const,
+      kota_kab: r.kota_kab,
+      simulasi: true,
+      perkiraan_total_min: 18_000_000,
+      perkiraan_total_maks: 35_000_000,
+      masuk_kriteria: true,
+      alasan_kriteria: "Sewa gedung masuk dalam anggaran pesta.",
+      bisa_ditanyai_bersama: false,
+    },
+  ];
+  const acuanSemua = [
+    {
+      nama_item: "Gedung Serbaguna Contoh Bogor",
+      kategori: "gedung" as const,
+      satuan: "per_acara",
+      harga_min: 18_000_000,
+      harga_maks: 35_000_000,
+      perkiraan_total_min: 18_000_000,
+      perkiraan_total_maks: 35_000_000,
+      masuk_kriteria: true,
+      alasan_kriteria: "Estimasi masih dalam batas anggaran Rp120.000.000.",
+      status: "perkiraan",
+      sumber_url: "https://contoh.test/gedung",
+      diambil_pada: "2026-12-24",
+      catatan: "Acuan harga uji E2E.",
+    },
+    {
+      nama_item: "Prasmanan Contoh Nyata",
+      kategori: "katering" as const,
+      satuan: "per_tamu",
+      harga_min: 120_000,
+      harga_maks: 200_000,
+      perkiraan_total_min: 120_000 * jumlahTamu,
+      perkiraan_total_maks: 200_000 * jumlahTamu,
+      masuk_kriteria: true,
+      alasan_kriteria: "Estimasi masih dalam batas anggaran Rp120.000.000.",
+      status: "terverifikasi",
+      sumber_url: "https://contoh.test/katering",
+      diambil_pada: "2026-12-24",
+      catatan: "Acuan harga uji E2E.",
+    },
+  ];
+  return {
+    rencana_id: r.id,
+    kota_kab: r.kota_kab,
+    jumlah_tamu: jumlahTamu,
+    mode_demo: r.mode_demo !== false,
+    batas_anggaran_pesta: 120_000_000,
+    harga_per_tamu_rencana: r.harga_per_tamu,
+    biaya_gedung_rencana: biayaGedung,
+    kebutuhan_lain_rencana: r.kebutuhan_lain,
+    kandidat_simulasi: kategori ? kandidatSemua.filter((k) => k.kategori === kategori) : kandidatSemua,
+    acuan_vendor_nyata: kategori ? acuanSemua.filter((a) => a.kategori === kategori) : acuanSemua,
+    kombinasi_paket: [
+      {
+        nama_paket: "Paket Hemat Contoh",
+        estimasi_min: 95_000_000,
+        estimasi_maks: 120_000_000,
+        sesuai_batas: true,
+        rincian: [
+          { kategori: "gedung", nama_item: "Gedung Serbaguna Contoh Bogor", perkiraan: 25_000_000, status: "perkiraan", sumber_url: "https://contoh.test/gedung", catatan: "Uji E2E" },
+          { kategori: "katering", nama_item: "Prasmanan Contoh Nyata", perkiraan: 60_000_000, status: "terverifikasi", sumber_url: "https://contoh.test/katering", catatan: "Uji E2E" },
+          { kategori: "wo", nama_item: "WO Hari-H Contoh", perkiraan: 10_000_000, status: "perkiraan", sumber_url: "", catatan: "Uji E2E" },
+        ],
+      },
+    ],
+  };
+}
+
+function jalankanAgen(s: Simpanan, isi: Isi) {
+  const r = s.rencana;
+  const jumlahVendor = Number(isi.jumlah_vendor ?? 1);
+  const vendorIds = Array.isArray(isi.vendor_ids) ? isi.vendor_ids.map(String) : undefined;
+  const vendorPilihan = isi.vendor_pilihan as { vendor_nama?: string; kategori?: string; saluran?: string; email_tujuan?: string } | undefined;
+
   if (r.status === "DRAF") {
     r.skenario = skenario(r, awal.skenarioAwal);
     r.status = "MENUNGGU_BATAS";
+  } else if (r.status === "MENYUSUN_PESAN" && vendorIds?.length) {
+    const kateringDipilih = KATERING.filter((k) => vendorIds.includes(k.id));
+    if (kateringDipilih.length > 1 && r.mode_demo && r.kota_kab === "Kab. Bogor") {
+      const kelompok_id = randomUUID();
+      for (const k of kateringDipilih) {
+        const isiPesan = `Halo ${k.vendor_nama}, kami berencana mengadakan pernikahan untuk ${r.target_tamu} tamu di ${r.kota_kab}. Mohon rincian harga paket dan semua biaya tambahannya.`;
+        r.pesan_vendor.push({ id: randomUUID(), vendor_id: null, jumlah_tamu: r.target_tamu, isi: isiPesan, versi_rencana: r.versi, status: "draf", arah: "keluar", putaran: 1, saluran: "simulasi", vendor_nama_bebas: k.vendor_nama, kelompok_id });
+      }
+    } else {
+      const satu = kateringDipilih[0]?.vendor_nama ?? (vendorIds.includes(GEDUNG_SIMULASI.id) ? GEDUNG_SIMULASI.vendor_nama : "Katering Melati");
+      r.pesan_vendor.push({ ...awal.pesan, id: randomUUID(), versi_rencana: r.versi, status: "draf", arah: "keluar", putaran: 1, saluran: "simulasi", vendor_nama_bebas: satu });
+    }
+    r.status = "MENUNGGU_IZIN_KIRIM";
+  } else if (r.status === "MENYUSUN_PESAN" && vendorPilihan?.vendor_nama) {
+    const saluran = (vendorPilihan.saluran ?? "portal_vendor") as PesanVendor["saluran"];
+    const isiGedung = vendorPilihan.kategori === "gedung" ? " Mohon rincian sewa venue, durasi pemakaian, corkage katering luar, listrik/genset, lembur, dan parkir." : "";
+    r.pesan_vendor.push({
+      ...awal.pesan,
+      id: randomUUID(),
+      versi_rencana: r.versi,
+      status: "draf",
+      arah: "keluar",
+      putaran: 1,
+      saluran,
+      vendor_nama_bebas: vendorPilihan.vendor_nama,
+      isi: `Halo ${vendorPilihan.vendor_nama}, kami berencana mengadakan pernikahan untuk ${r.target_tamu} tamu di ${r.kota_kab}.${isiGedung}`,
+      ...(saluran === "email_resend" && vendorPilihan.email_tujuan ? { email_tujuan: vendorPilihan.email_tujuan } : {}),
+    });
+    r.status = "MENUNGGU_IZIN_KIRIM";
   } else if (r.status === "MENYUSUN_PESAN" && jumlahVendor > 1 && r.mode_demo && r.kota_kab === "Kab. Bogor") {
     const kelompok_id = randomUUID();
     for (const k of KATERING.slice(0, jumlahVendor)) {
-      const isi = `Halo ${k.vendor_nama}, kami berencana mengadakan pernikahan untuk ${r.target_tamu} tamu di ${r.kota_kab}. Mohon rincian harga paket dan semua biaya tambahannya.`;
-      r.pesan_vendor.push({ id: randomUUID(), vendor_id: null, jumlah_tamu: r.target_tamu, isi, versi_rencana: r.versi, status: "draf", arah: "keluar", putaran: 1, saluran: "simulasi", vendor_nama_bebas: k.vendor_nama, kelompok_id });
+      const isiPesan = `Halo ${k.vendor_nama}, kami berencana mengadakan pernikahan untuk ${r.target_tamu} tamu di ${r.kota_kab}. Mohon rincian harga paket dan semua biaya tambahannya.`;
+      r.pesan_vendor.push({ id: randomUUID(), vendor_id: null, jumlah_tamu: r.target_tamu, isi: isiPesan, versi_rencana: r.versi, status: "draf", arah: "keluar", putaran: 1, saluran: "simulasi", vendor_nama_bebas: k.vendor_nama, kelompok_id });
     }
     r.status = "MENUNGGU_IZIN_KIRIM";
   } else if (r.status === "MENYUSUN_PESAN") {
@@ -159,7 +304,7 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
   if (wilayah === "kesehatan") return { data: { email_resend: { aktif: false } } };
   if (wilayah === "vendor") {
     const ada = url.searchParams.get("kota_kab") === "Kab. Bogor";
-    return { data: { daftar: ada ? KATERING.map((k) => ({ id: k.vendor_nama, nama: k.vendor_nama, kategori: "katering" })) : [] } };
+    return { data: { daftar: ada ? KATERING.map((k) => ({ id: k.id, nama: k.vendor_nama, kategori: "katering" })) : [] } };
   }
   if (wilayah === "kpr") return { data: await rekamanKlien.subsidi(awal.rencana) };
   if (wilayah === "rumah") return { data: await rekamanKlien.katalogRumah() };
@@ -258,8 +403,16 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
       return { data: await rekamanKlien.komparasi(id) };
     case "GET rumah-terdekat":
       return { data: await rekamanKlien.rumahTerdekat(id) };
+    case "GET opsi-vendor":
+      return {
+        data: opsiVendorMock(
+          s,
+          url.searchParams.get("kategori"),
+          Number(url.searchParams.get("jumlah_tamu") ?? r.target_tamu),
+        ),
+      };
     case "GET ringkasan-keluarga":
-      return { data: { ...(await rekamanKlien.ringkasanKeluarga(id)), skenario: r.skenario, status: r.status } };
+      return { data: { ...(await rekamanKlien.ringkasanKeluarga(id)), biaya_gedung: r.biaya_gedung ?? 0, skenario: r.skenario, status: r.status } };
     case "GET penawaran":
       return { data: { daftar: s.penawaran } };
     case "GET riwayat-agen":
@@ -309,7 +462,7 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
       return { data: { rencana_id: id, kode_portal: s.portal, jalur_portal: `/portal-vendor?kode=${s.portal}` } };
     case "POST agen/stream":
       await jeda(300);
-      jalankanAgen(s, Number(isi.jumlah_vendor ?? 1));
+      jalankanAgen(s, isi);
       return { acara: [["selesai", { mode_cadangan: true }]] };
     case "POST agen/tanya/stream": {
       const pertanyaan = String(isi.pertanyaan);

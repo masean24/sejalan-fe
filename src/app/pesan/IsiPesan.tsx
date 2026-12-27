@@ -1,10 +1,10 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAgenOtomatis, useDataRencana, usePantau } from "@/data/rencana";
-import type { PesanVendor } from "@/data/tipe";
-import { ditujuPesan, emailBelumSampai, kateringBersama, pesanAktif, setujuBerdua, sudahSampai, susunThread } from "@/data/turunan";
+import type { OpsiVendor, PesanVendor } from "@/data/tipe";
+import { ditujuPesan, emailBelumSampai, pesanAktif, setujuBerdua, sudahSampai, susunThread } from "@/data/turunan";
 import { AgenGagal } from "@/komponen/kerangka/AgenGagal";
 import { useKabarAgen } from "@/komponen/kerangka/AgenBerjalan";
 import { AktivitasAgen } from "@/komponen/kerangka/AktivitasAgen";
@@ -15,7 +15,7 @@ import { Pil } from "@/komponen/ui/Pil";
 import { TautanTombol, Tombol } from "@/komponen/ui/Tombol";
 import { jamWib } from "@/lib/format";
 import { KartuDraf } from "./KartuDraf";
-import { KartuKelompok, PilihKatering } from "./KartuKelompok";
+import { KartuKelompok, PilihOpsiVendor } from "./KartuKelompok";
 import { KartuLanjut, KartuPortal, KartuTahap } from "./PanelPutaran";
 import { BatasPutaran, DaftarPercakapan, Menunggu, NAMA_SALURAN } from "./Percakapan";
 
@@ -28,7 +28,7 @@ export function IsiPesan() {
 }
 
 function Muatan() {
-  const { data, contoh, galatAgen, agenTerputus, modeNyata, sibuk, infoPortal, emailGagal, skorTransparansi, segarkan } = useDataRencana();
+  const { data, galatAgen, agenTerputus, modeNyata, sibuk, infoPortal, emailGagal, skorTransparansi, segarkan, ambilOpsiVendor } = useDataRencana();
   const { kalimat } = useKabarAgen("tulis");
   const r = data.rencana;
   const pesan = pesanAktif(r);
@@ -43,12 +43,26 @@ function Muatan() {
   // draf lama sedang ditarik untuk diganti pertanyaan baru
   const menggantiDraf = sibuk === "agen" && r.status === "MENUNGGU_IZIN_KIRIM";
   const menulis = boleh && (r.status === "MENYUSUN_PESAN" || menggantiDraf);
-  // daftar katering di kota ini menyusul saat halaman pertama dibuka
-  const mencariKatering = menulis && !contoh && !modeNyata && data.hitunganMenyusul;
-  const katering = contoh ? [] : kateringBersama(r, data.vendor);
-  const pilihSendiri = menulis && katering.length > 0;
+
+  const [hasilOpsi, setHasilOpsi] = useState<{ kunci: string; nilai: OpsiVendor | null }>({ kunci: "", nilai: null });
+  const kunciOpsi = `${r.id}-${r.versi}-${r.kota_kab}-${r.target_tamu}`;
+  useEffect(() => {
+    if (!menulis || galatAgen) return;
+    let aktif = true;
+    void ambilOpsiVendor().then((nilai) => {
+      if (aktif) setHasilOpsi({ kunci: kunciOpsi, nilai });
+    });
+    return () => {
+      aktif = false;
+    };
+  }, [menulis, galatAgen, kunciOpsi, ambilOpsiVendor]);
+
+  const memuatOpsi = menulis && sibuk !== "agen" && !galatAgen && hasilOpsi.kunci !== kunciOpsi;
+  const opsi = hasilOpsi.kunci === kunciOpsi ? hasilOpsi.nilai : null;
+  const adaOpsi = opsi !== null && (opsi.kandidat_simulasi.length > 0 || opsi.acuan_vendor_nyata.length > 0 || modeNyata);
+  const pilihSendiri = menulis && adaOpsi;
   const memilih = pilihSendiri && sibuk !== "agen" && !galatAgen;
-  useAgenOtomatis((menulis && !mencariKatering && !pilihSendiri) || memeriksa);
+  useAgenOtomatis((menulis && !memuatOpsi && !pilihSendiri) || memeriksa);
   usePantau(pilihSendiri && galatAgen !== null && agenTerputus);
   // Mode Nyata sudah dipantau oleh PerluRencana
   usePantau(menunggu && !modeNyata);
@@ -70,7 +84,7 @@ function Muatan() {
   }, [tanda, adaPercakapan]);
 
   let judul = "Baca dulu, baru kirim";
-  if (memilih) judul = "Tanya katering";
+  if (memilih) judul = "Pilih opsi vendor";
   else if (menunggu) judul = "Menunggu balasan vendor";
   else if (memeriksa || selesai) judul = "Vendor sudah membalas";
 
@@ -101,10 +115,10 @@ function Muatan() {
             <Kartu className="min-w-0 lg:flex-1">
               <DaftarPercakapan acuan={daftar} baris={thread} cek={{ memeriksa: memeriksa && !galatAgen, skor: selesai && !data.banding ? skorTransparansi : null }} emailGagal={belumSampai}>
                 {(menulis || siapDraf) && putaran !== thread.at(-1)?.putaran ? <BatasPutaran putaran={putaran} /> : null}
-                {memilih ? <PilihKatering katering={katering} /> : null}
+                {memilih && opsi ? <PilihOpsiVendor key={kunciOpsi} opsi={opsi} /> : null}
                 {(menulis && !memilih && !galatAgen) || sibuk === "nego" ? (
                   <Menunggu dari="kami" nama="Agen Sejalan">
-                    {sibuk === "nego" ? "Agen menulis tawaran berikutnya" : mencariKatering ? `Mencari katering di ${r.kota_kab}` : kalimat}
+                    {sibuk === "nego" ? "Agen menulis tawaran berikutnya" : memuatOpsi ? `Mencari opsi vendor di ${r.kota_kab}` : kalimat}
                   </Menunggu>
                 ) : null}
                 {!siapDraf ? null : draf.kelompok_id ? <KartuKelompok key={draf.kelompok_id} kelompokId={draf.kelompok_id} /> : <KartuDraf key={draf.id} pesan={draf} />}
