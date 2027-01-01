@@ -59,8 +59,8 @@ const PRESET_BALASAN = [
   },
 ];
 
-/** Kode salah, dicabut, atau rencananya dihapus. Mencoba lagi tidak akan mengubah hasilnya. */
-const ruangTertutup = (e: unknown) => e instanceof GalatApi && [400, 401, 403, 404, 410].includes(e.status);
+/** Kode salah, dicabut, atau rencananya dihapus atau sudah terkunci. Mencoba lagi tidak akan mengubah hasilnya. */
+const ruangTertutup = (e: unknown) => e instanceof GalatApi && [400, 401, 403, 404, 409, 410].includes(e.status);
 
 export function IsiPortalVendor() {
   const kodeTautan = useKodeTautan("portal");

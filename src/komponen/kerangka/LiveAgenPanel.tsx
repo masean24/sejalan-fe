@@ -1,11 +1,12 @@
 "use client";
 
 import { Bot, Check, Cpu, Lock, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { perubahanSaran, saranTawar } from "@/data/isian-profil";
 import { useDataRencana } from "@/data/rencana";
 import type { AcaraStreamAgen, AksiDisarankan, DewanAgen, JejakKoreksi, NamaSubAgen } from "@/data/tipe";
-import { NAMA_ALAT, tanpaIstilah } from "@/data/turunan";
+import { NAMA_ALAT, sudahSampai, tanpaIstilah } from "@/data/turunan";
 import { Pil } from "@/komponen/ui/Pil";
 import { Tombol } from "@/komponen/ui/Tombol";
 import { TombolSalin } from "@/komponen/ui/TombolSalin";
@@ -200,12 +201,25 @@ const tampakkan = (el: HTMLElement | null) => el?.scrollIntoView({ block: "neare
 /** Saran agen. Mengubah rencana hanya setelah pengguna membaca angka yang berubah dan menekan "Ya, terapkan". */
 export function DaftarAksiDisarankan({ aksi }: { aksi: AksiDisarankan[] }) {
   const { data, sibuk, contoh, terapkanAksi } = useDataRencana();
+  const router = useRouter();
   const awalan = useId();
   const [idYakin, setIdYakin] = useState<string | null>(null);
   if (!aksi.length) return null;
 
   const r = data.rencana;
-  const yakin = aksi.find((a) => a.id === idYakin);
+  // server menolak semua perubahan pada rencana yang sudah disepakati. Menyalin teks tetap boleh.
+  const terkunci = r.status === "TERKUNCI";
+  const bisaDiterapkan = aksi.some((a) => a.jenis !== "salin_teks");
+  const yakin = terkunci ? undefined : aksi.find((a) => a.id === idYakin);
+
+  async function terapkan(saran: AksiDisarankan) {
+    // biaya dari balasan vendor perlu dihitung lagi dengan angka baru, dan agen mengerjakannya di Penawaran
+    const periksaLagi = !saranTawar(saran, r.id) && sudahSampai(r, "MEMERIKSA_BIAYA");
+    if (!(await terapkanAksi(saran))) return;
+    setIdYakin(null);
+    if (periksaLagi) router.push("/penawaran");
+  }
+
   if (yakin) {
     const perubahan = perubahanSaran(yakin, r);
     const tawar = saranTawar(yakin, r.id);
@@ -231,7 +245,7 @@ export function DaftarAksiDisarankan({ aksi }: { aksi: AksiDisarankan[] }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Tombol jenis="merek" disabled={sibuk !== null} onClick={async () => (await terapkanAksi(yakin)) && setIdYakin(null)}>
+          <Tombol jenis="merek" disabled={sibuk !== null} onClick={() => void terapkan(yakin)}>
             {sibuk === "aksi" ? (tawar ? "Menyiapkan..." : "Menerapkan...") : tawar ? "Ya, siapkan" : "Ya, terapkan"}
           </Tombol>
           <Tombol
@@ -252,13 +266,15 @@ export function DaftarAksiDisarankan({ aksi }: { aksi: AksiDisarankan[] }) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <p className="t-kecil font-semibold text-teks-redup">Saran agen (angkanya tampil dulu sebelum diterapkan):</p>
+      <p className="t-kecil font-semibold text-teks-redup">
+        {terkunci && bisaDiterapkan ? "Rencana sudah terkunci. Buat versi baru dulu untuk memakai saran ini." : "Saran agen (angkanya tampil dulu sebelum diterapkan):"}
+      </p>
       <div className="flex flex-wrap gap-2.5">
         {aksi.map((a) => {
           const gaya = "h-auto min-h-11 px-4 py-2 text-sm";
           if (a.jenis === "salin_teks") return <TombolSalin key={a.id} teks={a.teks_salin ?? ""} label={a.label} title={a.deskripsi} className={gaya} />;
           return (
-            <Tombol key={a.id} id={`${awalan}-${a.id}`} jenis="merek" disabled={contoh || sibuk !== null} onClick={() => setIdYakin(a.id)} className={gaya}>
+            <Tombol key={a.id} id={`${awalan}-${a.id}`} jenis="merek" disabled={contoh || terkunci || sibuk !== null} onClick={() => setIdYakin(a.id)} className={gaya}>
               <Sparkles className="size-4 shrink-0" aria-hidden />
               {a.label}
             </Tombol>

@@ -2,27 +2,23 @@
 
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
+import { alasanTanpaEmail, keteranganEmail, pilihanSaluran } from "@/data/pesan-vendor";
 import { ambilKlien, useDataRencana } from "@/data/rencana";
 import type { PesanVendor, SaluranPesan } from "@/data/tipe";
-import { kateringBersama, setujuBerdua } from "@/data/turunan";
+import { kateringBersama, pihakDenganPeran, setujuBerdua } from "@/data/turunan";
 import { IsianPilihan, IsianTeks } from "@/komponen/ui/Isian";
 import { CATATAN_SKIP, DaftarSetuju, TombolSetuju, TombolSkip, useBisaSkip } from "@/komponen/ui/Persetujuan";
 import { Tombol } from "@/komponen/ui/Tombol";
+import { emailSah } from "@/lib/email";
 import { sebutKatering } from "./KartuKelompok";
 import { NAMA_SALURAN, PesanKeluar, ProsesKirim } from "./Percakapan";
-
-const PILIHAN: { nilai: SaluranPesan; label: string }[] = [
-  { nilai: "simulasi", label: "Vendor simulasi, langsung dibalas" },
-  { nilai: "portal_vendor", label: "Portal vendor, dibalas dari tab atau HP lain" },
-  { nilai: "email_resend", label: "Email vendor" },
-];
 
 /**
  * Draf agen di dalam percakapan. Tidak ada yang terkirim sebelum kedua calon setuju.
  * Tujuannya ikut disetujui, jadi mengganti isi atau penerima selalu menjadi draf baru.
  */
 export function KartuDraf({ pesan }: { pesan: PesanVendor }) {
-  const { data, contoh, modeNyata, sibuk, catatanVendor, gantiPesan, kirimPesan, jalankanAgen } = useDataRencana();
+  const { data, contoh, modeNyata, sibuk, catatanVendor, gantiPesan, kirimPesan, jalankanAgen, pilihVendorLain } = useDataRencana();
   const bisaSkip = useBisaSkip("pesan_vendor", pesan.id);
   const awal = {
     isi: pesan.isi,
@@ -56,11 +52,14 @@ export function KartuDraf({ pesan }: { pesan: PesanVendor }) {
 
   const berdua = setujuBerdua(data.rencana, "pesan_vendor", pesan.id);
   // tawaran lanjutan tetap untuk vendor yang sama
-  const katering = contoh || (pesan.putaran ?? 1) > 1 ? [] : kateringBersama(data.rencana, data.vendor);
+  const lanjutan = (pesan.putaran ?? 1) > 1;
+  const katering = contoh || lanjutan ? [] : kateringBersama(data.rencana, data.vendor);
   const kini = ubah ?? awal;
   const lewatEmail = kini.saluran === "email_resend";
-  const emailSalah = lewatEmail && !/^\S+@\S+\.\S+$/.test(kini.email.trim());
-  const emailMati = lewatEmail && emailAktif === false;
+  const emailSalah = lewatEmail && !emailSah(kini.email);
+  const tanpaEmail = alasanTanpaEmail({ modeNyata, pasanganGabung: pihakDenganPeran(data.rencana, "calon_b").terhubung_perangkat === true, emailAktif });
+  // server akan menolak pengirimannya, jadi persetujuannya ditahan sampai salurannya diganti. Pasangan yang belum bergabung memang belum bisa menyetujui.
+  const emailMati = lewatEmail && tanpaEmail !== null && tanpaEmail !== "pasangan";
 
   async function simpan(baru: typeof awal) {
     const sama = baru.isi.trim() === awal.isi.trim() && baru.saluran === awal.saluran && baru.vendor.trim() === awal.vendor && baru.email.trim() === awal.email;
@@ -80,7 +79,7 @@ export function KartuDraf({ pesan }: { pesan: PesanVendor }) {
   return (
     <li className="muncul flex flex-col gap-5 rounded-kartu border-2 border-dashed border-merek bg-permukaan p-4 md:ml-14 md:p-6">
       <div>
-        <h2 className="t-h3">{(pesan.putaran ?? 1) > 1 ? "Draf tawaran untuk disetujui" : "Draf pesan untuk disetujui"}</h2>
+        <h2 className="t-h3">{lanjutan ? "Draf tawaran untuk disetujui" : "Draf pesan untuk disetujui"}</h2>
         <p className="t-kecil wrap-break-word text-teks-redup">
           Untuk {awal.vendor}, lewat {NAMA_SALURAN[awal.saluran].toLowerCase()}
           {awal.saluran === "email_resend" && awal.email ? ` ${awal.email}` : ""}. Belum terkirim.
@@ -103,7 +102,7 @@ export function KartuDraf({ pesan }: { pesan: PesanVendor }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <IsianPilihan
             label="Kirim lewat"
-            pilihan={PILIHAN.filter((p) => p.nilai !== "email_resend" || emailAktif || lewatEmail)}
+            pilihan={pilihanSaluran(modeNyata, tanpaEmail)}
             nilai={ubah.saluran}
             onUbah={(saluran) => setUbah({ ...ubah, saluran })}
             disabled={sibuk !== null}
@@ -112,9 +111,7 @@ export function KartuDraf({ pesan }: { pesan: PesanVendor }) {
           {lewatEmail ? <IsianTeks label="Alamat email vendor" maks={160} nilai={ubah.email} onUbah={(email) => setUbah({ ...ubah, email })} contoh="nama@vendor.id" disabled={sibuk !== null} /> : null}
         </div>
       )}
-      {emailMati ? (
-        <p className="t-kecil rounded-kontrol bg-aksen-pucat p-3.5 text-aksen-teks">Server belum bisa mengirim email. Pilih portal vendor atau vendor simulasi.</p>
-      ) : null}
+      {lewatEmail && tanpaEmail ? <p className="t-kecil rounded-kontrol bg-aksen-pucat p-3.5 text-aksen-teks">{keteranganEmail(tanpaEmail)}</p> : null}
 
       <p className="t-kecil flex items-center gap-3">
         <Lock className="size-5 shrink-0 text-aman" aria-hidden />
@@ -139,16 +136,22 @@ export function KartuDraf({ pesan }: { pesan: PesanVendor }) {
           <DaftarSetuju objek="pesan_vendor" objekId={pesan.id} />
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             {berdua ? (
-              <Tombol disabled={sibuk !== null || emailSalah || emailMati} onClick={() => void kirimPesan(pesan.id)}>
+              <Tombol disabled={sibuk !== null || emailSalah || (lewatEmail && tanpaEmail !== null)} onClick={() => void kirimPesan(pesan.id)}>
                 Kirim sekarang
               </Tombol>
             ) : (
-              <TombolSetuju objek="pesan_vendor" objekId={pesan.id} kata="Setujui" />
+              <TombolSetuju objek="pesan_vendor" objekId={pesan.id} kata="Setujui" mati={emailMati} />
             )}
-            <TombolSkip objek="pesan_vendor" objekId={pesan.id} />
+            <TombolSkip objek="pesan_vendor" objekId={pesan.id} mati={emailMati} />
             {contoh ? null : (
-              <Tombol jenis="garis" disabled={sibuk !== null} onClick={() => setUbah(awal)}>
+              // draf lama di Mode Nyata bisa masih lewat vendor simulasi, yang sudah tidak ditawarkan di sana
+              <Tombol jenis="garis" disabled={sibuk !== null} onClick={() => setUbah(modeNyata && awal.saluran === "simulasi" ? { ...awal, saluran: "portal_vendor" } : awal)}>
                 Ubah pesan atau tujuan
+              </Tombol>
+            )}
+            {lanjutan ? null : (
+              <Tombol jenis="garis" disabled={sibuk !== null} onClick={() => void pilihVendorLain(pesan)}>
+                {sibuk === "vendor_lain" ? "Menarik pesan..." : "Pilih vendor lain"}
               </Tombol>
             )}
             {katering.length ? (

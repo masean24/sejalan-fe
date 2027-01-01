@@ -10,6 +10,7 @@ import type { PerbandinganKatering, RingkasanKeluarga } from "@/data/tipe";
 import { barisCicilan, pihakDenganPeran, setujuBerdua, skenarioSepakat, skenarioTarget, skenarioUsulan, sudahSampai } from "@/data/turunan";
 import { AktivitasAgen } from "@/komponen/kerangka/AktivitasAgen";
 import { IsiHalaman, KepalaHalaman } from "@/komponen/kerangka/KepalaHalaman";
+import { PerluHitungUlang } from "@/komponen/kerangka/PerluHitungUlang";
 import { PerluRencana } from "@/komponen/kerangka/PerluRencana";
 import { PilVersi } from "@/komponen/kerangka/PilStatus";
 import { Pil } from "@/komponen/ui/Pil";
@@ -138,7 +139,21 @@ function Memilih() {
   const [pilihan, setPilihan] = useState<string | null>(() => sudahDipilih ?? skenarioUsulan(r)?.id ?? null);
   const s = r.skenario.find((x) => x.id === pilihan) ?? skenarioUsulan(r) ?? skenarioTarget(r);
   const bisaSkip = useBisaSkip("rencana_akhir", s?.id ?? null);
-  if (!s) return null;
+  if (!s) {
+    return (
+      <>
+        <Kepala judul="Usulan akhir perlu dihitung ulang" />
+        <IsiHalaman>
+          {/* usulan akhir memuat biaya dari balasan vendor, jadi agen memeriksanya lagi di Penawaran */}
+          <PerluHitungUlang sesudah={() => router.push("/penawaran")}>
+            <TautanTombol href="/skenario" jenis="garis">
+              Buka skenario
+            </TautanTombol>
+          </PerluHitungUlang>
+        </IsiHalaman>
+      </>
+    );
+  }
   const usulan = skenarioUsulan(r);
   const danaKurang = !s.detail_hitung.sanggup_dibayar;
   const lain = pihakDenganPeran(r, peran === "calon_a" ? "calon_b" : "calon_a");

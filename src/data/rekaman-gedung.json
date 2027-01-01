@@ -1,0 +1,549 @@
+{
+  "isi_pesan": "Halo Aula Taman Teduh (Simulasi), kami berencana mengadakan acara pernikahan untuk sekitar 300 tamu di Kab. Bogor. Mohon rincian harga sewa venue/gedung, durasi pemakaian, serta seluruh biaya tambahan seperti charge katering luar (corkage), listrik/genset, lembur, dan parkir secara tertulis. Terima kasih.",
+  "penawaran": {
+    "id": "penawaran-gedung",
+    "vendor_nama": "Aula Taman Teduh (Simulasi)",
+    "kategori": "gedung",
+    "sumber": "simulasi",
+    "isi_asli": "Selamat siang Kak. Sewa Aula Taman Teduh (Simulasi) untuk kapasitas 300 tamu sebesar Rp28.000.000 selama 4 jam. Jika memakai katering dari luar rekanan dikenakan biaya charge katering luar Rp5.000.000. Pemakaian genset cadangan 40 KVA dikenakan biaya Rp3.000.000.",
+    "diterima_pada": "2027-01-01T13:35:00.529Z",
+    "biaya": [
+      {
+        "id": "gedung-biaya-1",
+        "jenis": "sewa_gedung",
+        "nilai": 28000000,
+        "kutipan": "Sewa Aula Taman Teduh (Simulasi) untuk kapasitas 300 tamu sebesar Rp28.000.000 selama 4 jam.",
+        "perlu_ditanyakan": false
+      },
+      {
+        "id": "gedung-biaya-2",
+        "jenis": "charge_katering_luar",
+        "nilai": 5000000,
+        "kutipan": "Jika memakai katering dari luar rekanan dikenakan biaya charge katering luar Rp5.000.000.",
+        "perlu_ditanyakan": false
+      },
+      {
+        "id": "gedung-biaya-3",
+        "jenis": "genset",
+        "nilai": 3000000,
+        "kutipan": "Pemakaian genset cadangan 40 KVA dikenakan biaya Rp3.000.000.",
+        "perlu_ditanyakan": false
+      }
+    ]
+  },
+  "skenario": [
+    {
+      "id": "gedung-1",
+      "versi": 1,
+      "label": "200 tamu (biaya sebenarnya)",
+      "jumlah_tamu": 200,
+      "biaya_pesta": 111000000,
+      "sisa_dana": 39000000,
+      "bulan_menunggu": 19,
+      "cicilan_awal": 3101196,
+      "cicilan_lanjut": 4008736,
+      "rasio_bp": 2969,
+      "alasan": "Sesuai batas tunggu (19 bulan) dan dana darurat tetap utuh.",
+      "detail_hitung": {
+        "biaya_brosur": 103000000,
+        "biaya_gedung": 28000000,
+        "biaya_tambahan": 8000000,
+        "pajak_katering": 0,
+        "biaya_tetap_tambahan": 8000000,
+        "termasuk_lembur": false,
+        "sanggup_dibayar": true,
+        "kekurangan_pesta": 0,
+        "dana_awal_kpr": 130000000,
+        "status_waktu": "terhitung",
+        "lewat_batas_tunggu": false,
+        "lewat_batas_rasio_kpr": false,
+        "dampak_kausal": {
+          "selisihBiayaPesta": 8000000,
+          "bulanSebelum": 17,
+          "bulanSesudah": 19,
+          "tambahanBulanMenunggu": 2,
+          "ringkasan": "Biaya tambahan Rp8.000.000 menunda kesiapan dana awal KPR selama 2 bulan (dari 17 menjadi 19 bulan)."
+        },
+        "uji_kejut_bunga": [
+          {
+            "kenaikanBp": 100,
+            "bungaLanjutBp": 1200,
+            "cicilanLanjut": 4251890,
+            "rasioLanjutBp": 3150,
+            "lewatBatasRasio": true
+          },
+          {
+            "kenaikanBp": 200,
+            "bungaLanjutBp": 1300,
+            "cicilanLanjut": 4500821,
+            "rasioLanjutBp": 3334,
+            "lewatBatasRasio": true
+          }
+        ],
+        "benturan": [],
+        "catatan_penyederhanaan": "Setoran dan gaji dianggap tetap, kenaikan harga rumah tidak dihitung, dan uang amplop tidak dianggap dana pasti."
+      }
+    },
+    {
+      "id": "gedung-2",
+      "versi": 1,
+      "label": "250 tamu (biaya sebenarnya)",
+      "jumlah_tamu": 250,
+      "biaya_pesta": 121000000,
+      "sisa_dana": 29000000,
+      "bulan_menunggu": 21,
+      "cicilan_awal": 3101196,
+      "cicilan_lanjut": 4008736,
+      "rasio_bp": 2969,
+      "alasan": "Dana awal KPR siap dalam 21 bulan (melewati batas 20 bulan).",
+      "detail_hitung": {
+        "biaya_brosur": 113000000,
+        "biaya_gedung": 28000000,
+        "biaya_tambahan": 8000000,
+        "pajak_katering": 0,
+        "biaya_tetap_tambahan": 8000000,
+        "termasuk_lembur": false,
+        "sanggup_dibayar": true,
+        "kekurangan_pesta": 0,
+        "dana_awal_kpr": 130000000,
+        "status_waktu": "terhitung",
+        "lewat_batas_tunggu": true,
+        "lewat_batas_rasio_kpr": false,
+        "dampak_kausal": {
+          "selisihBiayaPesta": 8000000,
+          "bulanSebelum": 19,
+          "bulanSesudah": 21,
+          "tambahanBulanMenunggu": 2,
+          "ringkasan": "Biaya tambahan Rp8.000.000 menunda kesiapan dana awal KPR selama 2 bulan (dari 19 menjadi 21 bulan)."
+        },
+        "uji_kejut_bunga": [
+          {
+            "kenaikanBp": 100,
+            "bungaLanjutBp": 1200,
+            "cicilanLanjut": 4251890,
+            "rasioLanjutBp": 3150,
+            "lewatBatasRasio": true
+          },
+          {
+            "kenaikanBp": 200,
+            "bungaLanjutBp": 1300,
+            "cicilanLanjut": 4500821,
+            "rasioLanjutBp": 3334,
+            "lewatBatasRasio": true
+          }
+        ],
+        "benturan": [
+          {
+            "kode": "LEWAT_BATAS_TUNGGU_KPR",
+            "pihak_terkait": "bersama",
+            "penjelasan": "Dana awal KPR baru siap dalam 21 bulan, melewati batas target 20 bulan."
+          },
+          {
+            "kode": "LEWAT_BATAS_PRIBADI",
+            "pihak_terkait": "Laki-Laki",
+            "penjelasan": "Batas dana pribadi Laki-Laki lebih rendah dari perkiraan biaya pesta ini."
+          }
+        ],
+        "catatan_penyederhanaan": "Setoran dan gaji dianggap tetap, kenaikan harga rumah tidak dihitung, dan uang amplop tidak dianggap dana pasti."
+      }
+    },
+    {
+      "id": "gedung-3",
+      "versi": 1,
+      "label": "300 tamu (biaya sebenarnya)",
+      "jumlah_tamu": 300,
+      "biaya_pesta": 131000000,
+      "sisa_dana": 19000000,
+      "bulan_menunggu": 23,
+      "cicilan_awal": 3101196,
+      "cicilan_lanjut": 4008736,
+      "rasio_bp": 2969,
+      "alasan": "Dana awal KPR siap dalam 23 bulan (melewati batas 20 bulan).",
+      "detail_hitung": {
+        "biaya_brosur": 123000000,
+        "biaya_gedung": 28000000,
+        "biaya_tambahan": 8000000,
+        "pajak_katering": 0,
+        "biaya_tetap_tambahan": 8000000,
+        "termasuk_lembur": false,
+        "sanggup_dibayar": true,
+        "kekurangan_pesta": 0,
+        "dana_awal_kpr": 130000000,
+        "status_waktu": "terhitung",
+        "lewat_batas_tunggu": true,
+        "lewat_batas_rasio_kpr": false,
+        "dampak_kausal": {
+          "selisihBiayaPesta": 8000000,
+          "bulanSebelum": 21,
+          "bulanSesudah": 23,
+          "tambahanBulanMenunggu": 2,
+          "ringkasan": "Biaya tambahan Rp8.000.000 menunda kesiapan dana awal KPR selama 2 bulan (dari 21 menjadi 23 bulan)."
+        },
+        "uji_kejut_bunga": [
+          {
+            "kenaikanBp": 100,
+            "bungaLanjutBp": 1200,
+            "cicilanLanjut": 4251890,
+            "rasioLanjutBp": 3150,
+            "lewatBatasRasio": true
+          },
+          {
+            "kenaikanBp": 200,
+            "bungaLanjutBp": 1300,
+            "cicilanLanjut": 4500821,
+            "rasioLanjutBp": 3334,
+            "lewatBatasRasio": true
+          }
+        ],
+        "benturan": [
+          {
+            "kode": "LEWAT_BATAS_TUNGGU_KPR",
+            "pihak_terkait": "bersama",
+            "penjelasan": "Dana awal KPR baru siap dalam 23 bulan, melewati batas target 20 bulan."
+          },
+          {
+            "kode": "LEWAT_BATAS_PRIBADI",
+            "pihak_terkait": "Perempuan",
+            "penjelasan": "Batas dana pribadi Perempuan lebih rendah dari perkiraan biaya pesta ini."
+          },
+          {
+            "kode": "LEWAT_BATAS_PRIBADI",
+            "pihak_terkait": "Laki-Laki",
+            "penjelasan": "Batas dana pribadi Laki-Laki lebih rendah dari perkiraan biaya pesta ini."
+          }
+        ],
+        "catatan_penyederhanaan": "Setoran dan gaji dianggap tetap, kenaikan harga rumah tidak dihitung, dan uang amplop tidak dianggap dana pasti."
+      }
+    }
+  ],
+  "rumah": {
+    "rencana_id": "contoh",
+    "versi": 1,
+    "kota_kab": "Kab. Bogor",
+    "batas_tunggu_bulan": 20,
+    "batas_rasio_bp": 3000,
+    "uang_muka_bp": 2000,
+    "jumlah_katalog": 52,
+    "pilihan": [
+      {
+        "skenario_id": null,
+        "jumlah_tamu": 200,
+        "biaya_pesta": 111000000,
+        "jumlah_terjangkau": 10,
+        "rumah": [
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Cibinong / Dramaga",
+            "tipe_rumah": "36/60",
+            "luas_bangunan_m2": 36,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 300000000,
+            "harga_maks": 480000000,
+            "estimasi_biaya_awal_bp": 600,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "biasa",
+              "cash_bertahap",
+              "cash_keras"
+            ],
+            "status": "perkiraan",
+            "sumber_url": "https://www.bi.go.id/id/publikasi/laporan/Pages/SHPR_Tw_III_2026.aspx",
+            "diambil_pada": "2026-12-24",
+            "catatan": "Cluster komersial 1 lantai dekat akses tol/kampus; rentang harga perkiraan tim dan tautan hanya acuan tren harga BI; rentang disesuaikan dengan harga pengembang per 25 Desember 2026",
+            "skema": "biasa",
+            "harga_acuan": 480000000,
+            "biaya_awal": 28800000,
+            "dana_awal": 124800000,
+            "bulan_menunggu": 18,
+            "cicilan_awal": 2977148,
+            "cicilan_lanjut": 3848386,
+            "rasio_lanjut_bp": 2851,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          },
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Cibinong / Gunung Putri",
+            "tipe_rumah": "36/72",
+            "luas_bangunan_m2": 36,
+            "luas_tanah_m2": 72,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "rumah_second",
+            "harga_min": 310000000,
+            "harga_maks": 430000000,
+            "estimasi_biaya_awal_bp": 650,
+            "estimasi_renovasi_min": 25000000,
+            "cocok_skema": [
+              "biasa",
+              "cash_keras"
+            ],
+            "status": "perkiraan",
+            "sumber_url": "https://www.bi.go.id/id/publikasi/laporan/Pages/SHPR_Tw_III_2026.aspx",
+            "diambil_pada": "2026-12-24",
+            "catatan": "Rumah second siap huni perlu pengecatan dan perbaikan atap ringan; rentang harga perkiraan tim dan tautan hanya acuan tren harga BI",
+            "skema": "biasa",
+            "harga_acuan": 430000000,
+            "biaya_awal": 27950000,
+            "dana_awal": 138950000,
+            "bulan_menunggu": 20,
+            "cicilan_awal": 2667028,
+            "cicilan_lanjut": 3447513,
+            "rasio_lanjut_bp": 2554,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          },
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Gunung Putri",
+            "tipe_rumah": "36/60",
+            "luas_bangunan_m2": 36,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 308000000,
+            "harga_maks": 308000000,
+            "estimasi_biaya_awal_bp": 600,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "biasa",
+              "cash_keras"
+            ],
+            "status": "terverifikasi",
+            "sumber_url": "https://sikumbang.tapera.go.id/lokasi-perumahan/CBI0220052025T002",
+            "diambil_pada": "2026-12-25",
+            "catatan": "Harga satu tipe dari pengembang di SiKumbang BP Tapera; data tipe terakhir diubah 11 Maret 2026",
+            "skema": "biasa",
+            "harga_acuan": 308000000,
+            "biaya_awal": 18480000,
+            "dana_awal": 80080000,
+            "bulan_menunggu": 9,
+            "cicilan_awal": 1910337,
+            "cicilan_lanjut": 2469381,
+            "rasio_lanjut_bp": 1829,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          }
+        ],
+        "paling_mendekati": null
+      },
+      {
+        "skenario_id": null,
+        "jumlah_tamu": 250,
+        "biaya_pesta": 121000000,
+        "jumlah_terjangkau": 8,
+        "rumah": [
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Cibinong / Dramaga",
+            "tipe_rumah": "36/60",
+            "luas_bangunan_m2": 36,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 300000000,
+            "harga_maks": 480000000,
+            "estimasi_biaya_awal_bp": 600,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "biasa",
+              "cash_bertahap",
+              "cash_keras"
+            ],
+            "status": "perkiraan",
+            "sumber_url": "https://www.bi.go.id/id/publikasi/laporan/Pages/SHPR_Tw_III_2026.aspx",
+            "diambil_pada": "2026-12-24",
+            "catatan": "Cluster komersial 1 lantai dekat akses tol/kampus; rentang harga perkiraan tim dan tautan hanya acuan tren harga BI; rentang disesuaikan dengan harga pengembang per 25 Desember 2026",
+            "skema": "biasa",
+            "harga_acuan": 480000000,
+            "biaya_awal": 28800000,
+            "dana_awal": 124800000,
+            "bulan_menunggu": 20,
+            "cicilan_awal": 2977148,
+            "cicilan_lanjut": 3848386,
+            "rasio_lanjut_bp": 2851,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          },
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Gunung Putri",
+            "tipe_rumah": "36/60",
+            "luas_bangunan_m2": 36,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 308000000,
+            "harga_maks": 308000000,
+            "estimasi_biaya_awal_bp": 600,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "biasa",
+              "cash_keras"
+            ],
+            "status": "terverifikasi",
+            "sumber_url": "https://sikumbang.tapera.go.id/lokasi-perumahan/CBI0220052025T002",
+            "diambil_pada": "2026-12-25",
+            "catatan": "Harga satu tipe dari pengembang di SiKumbang BP Tapera; data tipe terakhir diubah 11 Maret 2026",
+            "skema": "biasa",
+            "harga_acuan": 308000000,
+            "biaya_awal": 18480000,
+            "dana_awal": 80080000,
+            "bulan_menunggu": 11,
+            "cicilan_awal": 1910337,
+            "cicilan_lanjut": 2469381,
+            "rasio_lanjut_bp": 1829,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          },
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Bojonggede / Cileungsi",
+            "tipe_rumah": "30/60",
+            "luas_bangunan_m2": 30,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 175000000,
+            "harga_maks": 185000000,
+            "estimasi_biaya_awal_bp": 500,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "subsidi",
+              "biasa",
+              "cash_keras"
+            ],
+            "status": "terverifikasi",
+            "sumber_url": "https://sikumbang.tapera.go.id/",
+            "diambil_pada": "2026-12-23",
+            "catatan": "Acuan batas harga rumah subsidi FLPP Jabodetabek Kepmen PKP No. 1722/KPTS/M/2026",
+            "skema": "subsidi",
+            "harga_acuan": 185000000,
+            "biaya_awal": 9250000,
+            "dana_awal": 46250000,
+            "bulan_menunggu": 4,
+            "cicilan_awal": 976734,
+            "cicilan_lanjut": 976734,
+            "rasio_lanjut_bp": 724,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          }
+        ],
+        "paling_mendekati": null
+      },
+      {
+        "skenario_id": null,
+        "jumlah_tamu": 300,
+        "biaya_pesta": 131000000,
+        "jumlah_terjangkau": 5,
+        "rumah": [
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Gunung Putri",
+            "tipe_rumah": "36/60",
+            "luas_bangunan_m2": 36,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 308000000,
+            "harga_maks": 308000000,
+            "estimasi_biaya_awal_bp": 600,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "biasa",
+              "cash_keras"
+            ],
+            "status": "terverifikasi",
+            "sumber_url": "https://sikumbang.tapera.go.id/lokasi-perumahan/CBI0220052025T002",
+            "diambil_pada": "2026-12-25",
+            "catatan": "Harga satu tipe dari pengembang di SiKumbang BP Tapera; data tipe terakhir diubah 11 Maret 2026",
+            "skema": "biasa",
+            "harga_acuan": 308000000,
+            "biaya_awal": 18480000,
+            "dana_awal": 80080000,
+            "bulan_menunggu": 13,
+            "cicilan_awal": 1910337,
+            "cicilan_lanjut": 2469381,
+            "rasio_lanjut_bp": 1829,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          },
+          {
+            "kota_kab": "Kab. Bogor",
+            "kecamatan_contoh": "Bojonggede / Cileungsi",
+            "tipe_rumah": "30/60",
+            "luas_bangunan_m2": 30,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 175000000,
+            "harga_maks": 185000000,
+            "estimasi_biaya_awal_bp": 500,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "subsidi",
+              "biasa",
+              "cash_keras"
+            ],
+            "status": "terverifikasi",
+            "sumber_url": "https://sikumbang.tapera.go.id/",
+            "diambil_pada": "2026-12-23",
+            "catatan": "Acuan batas harga rumah subsidi FLPP Jabodetabek Kepmen PKP No. 1722/KPTS/M/2026",
+            "skema": "subsidi",
+            "harga_acuan": 185000000,
+            "biaya_awal": 9250000,
+            "dana_awal": 46250000,
+            "bulan_menunggu": 6,
+            "cicilan_awal": 976734,
+            "cicilan_lanjut": 976734,
+            "rasio_lanjut_bp": 724,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          },
+          {
+            "kota_kab": "Kab. Tangerang",
+            "kecamatan_contoh": "Cisoka",
+            "tipe_rumah": "28/60",
+            "luas_bangunan_m2": 28,
+            "luas_tanah_m2": 60,
+            "kamar_tidur": 2,
+            "kamar_mandi": 1,
+            "kondisi": "baru_developer",
+            "harga_min": 212940000,
+            "harga_maks": 212940000,
+            "estimasi_biaya_awal_bp": 600,
+            "estimasi_renovasi_min": 0,
+            "cocok_skema": [
+              "biasa",
+              "cash_keras"
+            ],
+            "status": "terverifikasi",
+            "sumber_url": "https://sikumbang.tapera.go.id/lokasi-perumahan/TGR0520082024T001",
+            "diambil_pada": "2026-12-25",
+            "catatan": "Harga satu tipe dari pengembang di SiKumbang BP Tapera; data tipe terakhir diubah 21 September 2026",
+            "skema": "biasa",
+            "harga_acuan": 212940000,
+            "biaya_awal": 12776400,
+            "dana_awal": 55364400,
+            "bulan_menunggu": 8,
+            "cicilan_awal": 1320737,
+            "cicilan_lanjut": 1707240,
+            "rasio_lanjut_bp": 1265,
+            "lewat_batas_tunggu": false,
+            "lewat_batas_rasio": false
+          }
+        ],
+        "paling_mendekati": null
+      }
+    ]
+  }
+}

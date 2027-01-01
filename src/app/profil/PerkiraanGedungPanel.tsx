@@ -8,35 +8,47 @@ import { Pil } from "@/komponen/ui/Pil";
 import { Tombol } from "@/komponen/ui/Tombol";
 import { rupiahSingkat, tanggalPendek } from "@/lib/format";
 
-/** Panel perkiraan harga sewa venue / gedung dari endpoint opsi-vendor backend. */
+/** Tamu diketik angka demi angka, jadi permintaannya menunggu sampai ketikannya berhenti. */
+const JEDA_KETIK_MS = 300;
+
+/**
+ * Panel perkiraan harga sewa venue / gedung dari endpoint opsi-vendor backend.
+ * Kota dan jumlah tamu mengikuti isian yang belum disimpan. Angka dana tetap dari rencana yang tersimpan.
+ */
 export function PerkiraanGedungPanel({
   kota,
   tamu,
+  danaBelumDisimpan,
   mati,
   onPakai,
 }: {
   kota: string;
   tamu: number;
+  danaBelumDisimpan: boolean;
   mati: boolean;
   onPakai: (hargaMin: number) => void;
 }) {
-  const { ambilOpsiVendor } = useDataRencana();
+  const { data, ambilOpsiVendor } = useDataRencana();
   const [terbuka, setTerbuka] = useState(false);
   const [hasil, setHasil] = useState<{ kunci: string; opsi: OpsiVendor | null } | null>(null);
-  const kunci = `${kota}|${tamu}`;
+  // versi ikut menjadi kunci, karena tanda "Masuk kriteria" dihitung dari dana yang tersimpan
+  const kunci = `${kota}|${tamu}|${data.rencana.versi}`;
   const memuat = terbuka && hasil?.kunci !== kunci;
   const opsi = hasil?.kunci === kunci ? hasil.opsi : null;
 
   useEffect(() => {
     if (!terbuka) return;
     let aktif = true;
-    void ambilOpsiVendor({ kategori: "gedung", jumlah_tamu: tamu }).then((nilai) => {
-      if (aktif) setHasil({ kunci, opsi: nilai });
-    });
+    const jam = setTimeout(() => {
+      void ambilOpsiVendor({ kategori: "gedung", jumlah_tamu: tamu, kota_kab: kota }).then((nilai) => {
+        if (aktif) setHasil({ kunci, opsi: nilai });
+      });
+    }, JEDA_KETIK_MS);
     return () => {
       aktif = false;
+      clearTimeout(jam);
     };
-  }, [terbuka, kunci, tamu, ambilOpsiVendor]);
+  }, [terbuka, kunci, kota, tamu, ambilOpsiVendor]);
 
   return (
     <div className="overflow-hidden rounded-kontrol border border-garis">
@@ -61,11 +73,7 @@ export function PerkiraanGedungPanel({
             </p>
           ) : (
             <>
-              {opsi.kota_kab !== kota ? (
-                <p className="t-mini text-teks-redup">
-                  Perkiraan mengikuti lokasi tersimpan ({opsi.kota_kab}). Simpan dulu bila baru mengganti lokasi.
-                </p>
-              ) : null}
+              {danaBelumDisimpan ? <p className="t-mini text-teks-redup">Tandanya memakai angka dana yang terakhir disimpan.</p> : null}
               {opsi.acuan_vendor_nyata.length === 0 ? (
                 <p className="t-kecil text-teks-redup">Belum ada acuan harga gedung untuk lokasi ini.</p>
               ) : (

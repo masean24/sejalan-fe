@@ -11,7 +11,7 @@ import { AgenGagal } from "@/komponen/kerangka/AgenGagal";
 import { AgenBekerja } from "@/komponen/kerangka/AgenBerjalan";
 import { AktivitasAgen } from "@/komponen/kerangka/AktivitasAgen";
 import { IsiHalaman, KepalaHalaman } from "@/komponen/kerangka/KepalaHalaman";
-import { TimelineKoreksiMandiri } from "@/komponen/kerangka/LiveAgenPanel";
+import { DaftarAksiDisarankan, TimelineKoreksiMandiri } from "@/komponen/kerangka/LiveAgenPanel";
 import { PerluRencana } from "@/komponen/kerangka/PerluRencana";
 import { BarisNilai, Garis, Kartu } from "@/komponen/ui/Kartu";
 import { Muncul } from "@/komponen/ui/Muncul";
@@ -102,7 +102,7 @@ function Muatan() {
 
 /** `balasan` berisi semua balasan yang dihitung, `penawaran` yang terbaru di antaranya. */
 function Balasan({ balasan, penawaran, onBandingkan }: { balasan: Penawaran[]; penawaran: Penawaran; onBandingkan: () => void }) {
-  const { data, contoh, sibuk, jejakKoreksi, skorTransparansi, drafBalasanWa, buatDrafNego } = useDataRencana();
+  const { data, contoh, sibuk, aksiDisarankan, jejakKoreksi, skorTransparansi, drafBalasanWa, buatDrafNego } = useDataRencana();
   const router = useRouter();
 
   const target = skenarioTarget(data.rencana);
@@ -112,6 +112,8 @@ function Balasan({ balasan, penawaran, onBandingkan }: { balasan: Penawaran[]; p
   const lewat = h.lewat_batas_tunggu || !h.sanggup_dibayar;
   const adaUsulan = usulan !== undefined && usulan.id !== target.id;
   const tambahanTampil = biayaTambahanAktif(balasan);
+  // saran lain ada di Skenario dan panel agen. Yang ini berasal dari penawaran yang sedang dibaca.
+  const saranGedung = aksiDisarankan.filter((a) => a.id === "terapkan_biaya_gedung_penawaran");
   const nadaSkor =
     !skorTransparansi ? "aman" : skorTransparansi.skor >= 75 ? "aman" : skorTransparansi.skor >= 45 ? "perhatian" : "buruk";
 
@@ -199,6 +201,12 @@ function Balasan({ balasan, penawaran, onBandingkan }: { balasan: Penawaran[]; p
           ) : null}
         </Kartu>
       </div>
+
+      {saranGedung.length ? (
+        <Kartu judul="Sewa gedungnya berbeda dengan rencana kalian">
+          <DaftarAksiDisarankan aksi={saranGedung} />
+        </Kartu>
+      ) : null}
 
       {jejakKoreksi.length ? <TimelineKoreksiMandiri jejak={jejakKoreksi} /> : null}
 

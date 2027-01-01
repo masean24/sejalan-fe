@@ -1,5 +1,5 @@
 import { persenDariBp, rupiahSingkat } from "@/lib/format";
-import type { Benturan, Biaya, Calon, HasilKopilot, HasilManual, JenisHunian, KandidatVendorSimulasi, Kategori, KondisiRumah, Objek, Penawaran, PesanVendor, Pihak, Rencana, RencanaKpr, RuangPortalVendor, Skenario, SkorTransparansi, StatusRencana, Vendor } from "./tipe";
+import type { Benturan, Biaya, Calon, HasilKopilot, HasilManual, HasilReferensi, JenisHunian, KandidatVendorSimulasi, Kategori, KondisiRumah, Objek, Penawaran, PesanVendor, Pihak, Rencana, RencanaKpr, RuangPortalVendor, Skenario, SkorTransparansi, StatusRencana, Vendor } from "./tipe";
 
 /** Pembacaan data rencana untuk tampilan. Tidak ada hitungan uang di sini. */
 
@@ -213,9 +213,9 @@ export const LABEL_KONDISI_RUMAH: Record<KondisiRumah, string> = {
   indent: "Indent (sedang dibangun)",
 };
 
-export type PotonganBalasan = { teks: string; biaya?: Biaya };
+export type PotonganBalasan = { teks: string; biaya: Biaya[] };
 
-/** Pecah balasan vendor per kalimat, lalu tempelkan biaya pada kalimat asalnya. */
+/** Pecah balasan vendor per kalimat, lalu tempelkan semua biaya pada kalimat asalnya. Kalimat yang sama tidak diulang. */
 export function pecahBalasan(isi: string, daftar: Biaya[]): PotonganBalasan[] {
   const rapi = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase().replace(/[.,;!?]+$/, "");
   const kalimat = isi
@@ -224,12 +224,16 @@ export function pecahBalasan(isi: string, daftar: Biaya[]): PotonganBalasan[] {
     .filter(Boolean);
   const sisa = new Set(daftar);
   const hasil: PotonganBalasan[] = kalimat.map((teks) => {
-    const biaya = [...sisa].find((b) => rapi(teks).includes(rapi(b.kutipan)));
-    if (biaya) sisa.delete(biaya);
+    const biaya = [...sisa].filter((b) => rapi(teks).includes(rapi(b.kutipan)));
+    for (const b of biaya) sisa.delete(b);
     return { teks, biaya };
   });
-  // kutipan yang melintasi beberapa kalimat, atau kalimat dengan lebih dari satu biaya
-  for (const b of sisa) hasil.push({ teks: b.kutipan, biaya: b });
+  // kutipan yang melintasi beberapa kalimat
+  for (const b of sisa) {
+    const sama = hasil.find((h) => rapi(h.teks) === rapi(b.kutipan));
+    if (sama) sama.biaya.push(b);
+    else hasil.push({ teks: b.kutipan, biaya: [b] });
+  }
   return hasil;
 }
 
@@ -338,22 +342,30 @@ export function barisCicilan(kpr: RencanaKpr | null, s: Pick<Skenario, "cicilan_
 
 const adaIsi = (x: unknown) => Array.isArray(x) && x.length > 0;
 
+const ASAL = {
+  catatan: { label: "Dari catatan Sejalan", dariWeb: false },
+  gabungan: { label: "Dari web dan catatan Sejalan", dariWeb: false },
+  web: { label: "Dari pencarian web", dariWeb: true },
+};
+
+/** Backend selalu menaruh daftar bunga bank dari catatan Sejalan di depan hasil web untuk bunga KPR. */
+export const asalReferensi = (h: Pick<HasilReferensi, "topik" | "mode_cadangan">) => (h.mode_cadangan ? ASAL.catatan : h.topik === "bunga_kpr" ? ASAL.gabungan : ASAL.web);
+
 /**
  * Asal daftar sumber di jawaban agen. Penandanya dari hasil pencarian itu sendiri, karena
  * `mode_cadangan` di jawaban hanya menandai apakah kalimatnya ditulis AI.
  */
 export function asalSumber(j: Pick<HasilKopilot, "alat_dipanggil" | "data_simulasi">): { label: string; dariWeb: boolean } {
-  const catatan = { label: "Dari catatan Sejalan", dariWeb: false };
-  if (!j.alat_dipanggil.some((a) => a.alat === "cari_referensi_pasar_live")) return catatan;
+  if (!j.alat_dipanggil.some((a) => a.alat === "cari_referensi_pasar_live")) return ASAL.catatan;
 
   const pencarian = j.data_simulasi?.cari_referensi_pasar_live as { mode_cadangan?: unknown; topik?: unknown } | undefined;
-  if (pencarian?.mode_cadangan === true) return catatan;
+  if (pencarian?.mode_cadangan === true) return ASAL.catatan;
   if (pencarian?.mode_cadangan !== false) return { label: "Dari web atau catatan Sejalan", dariWeb: false };
 
-  // backend selalu menaruh daftar bank Sejalan di depan hasil web untuk bunga KPR, dan menambahkan katalog rumah bila dibaca
+  // katalog rumah Sejalan ikut ditambahkan bila dibaca
   const katalog = j.data_simulasi.cari_katalog_rumah as { daftar?: unknown } | undefined;
   const digabung = pencarian.topik === "bunga_kpr" || adaIsi(katalog?.daftar);
-  return digabung ? { label: "Dari web dan catatan Sejalan", dariWeb: false } : { label: "Dari pencarian web", dariWeb: true };
+  return digabung ? ASAL.gabungan : ASAL.web;
 }
 
 /** Kalimat dari backend dipakai, kecuali yang terlalu teknis untuk pengguna. */

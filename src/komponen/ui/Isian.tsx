@@ -106,13 +106,13 @@ export function IsianAngka({ kolom, label, nilai, onUbah, satuan, maks, disabled
   );
 }
 
-export function IsianPilihan<T extends string>({ label, nilai, pilihan, onUbah, disabled }: { label: string; nilai: T; pilihan: { nilai: T; label: string }[]; onUbah: (n: T) => void; disabled?: boolean }) {
+export function IsianPilihan<T extends string>({ label, nilai, pilihan, onUbah, disabled }: { label: string; nilai: T; pilihan: { nilai: T; label: string; mati?: boolean }[]; onUbah: (n: T) => void; disabled?: boolean }) {
   const id = useId();
   return (
     <Bingkai id={id} label={label}>
       <select id={id} value={nilai} disabled={disabled} onChange={(e) => onUbah(e.target.value as T)} className={kelas}>
         {pilihan.map((p) => (
-          <option key={p.nilai} value={p.nilai}>
+          <option key={p.nilai} value={p.nilai} disabled={p.mati}>
             {p.label}
           </option>
         ))}

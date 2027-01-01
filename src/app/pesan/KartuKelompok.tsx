@@ -1,15 +1,17 @@
 "use client";
 
-import { Lock, Store, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Lock, Store, TriangleAlert, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { alasanTanpaEmail, pilihanSaluran, vendorDariPaket } from "@/data/pesan-vendor";
 import { ambilKlien, useDataRencana } from "@/data/rencana";
-import type { Kategori, OpsiVendor, SaluranPesan } from "@/data/tipe";
+import type { KandidatVendorSimulasi, Kategori, OpsiJalankanAgen, OpsiVendor, SaluranPesan } from "@/data/tipe";
 import {
   LABEL_KATEGORI_VENDOR,
   bisaPilihKandidat,
   isiBersama,
   kateringBersama,
   pesanKelompok,
+  pihakDenganPeran,
   pilihanAwalKandidat,
   setujuBerdua,
   urutKandidatVendor,
@@ -19,6 +21,7 @@ import { CATATAN_SKIP, DaftarSetuju, TombolSetuju, TombolSkip, useBisaSkip } fro
 import { Pil } from "@/komponen/ui/Pil";
 import { Tab, panelTab } from "@/komponen/ui/Tab";
 import { Tombol } from "@/komponen/ui/Tombol";
+import { emailSah } from "@/lib/email";
 import { rupiahSingkat, tanggalPendek } from "@/lib/format";
 import { PesanKeluar, ProsesKirim } from "./Percakapan";
 
@@ -34,35 +37,39 @@ const TAB_OPSI = [
 
 const PILIHAN_KATEGORI = (Object.entries(LABEL_KATEGORI_VENDOR) as [Kategori, string][]).map(([nilai, label]) => ({ nilai, label }));
 
-const PILIHAN_SALURAN: { nilai: SaluranPesan; label: string }[] = [
-  { nilai: "portal_vendor", label: "Portal vendor (dibalas dari tab atau HP lain)" },
-  { nilai: "email_resend", label: "Email vendor" },
-  { nilai: "simulasi", label: "Vendor simulasi (langsung dibalas)" },
-];
-
 const statusKriteria = (masuk: boolean | null) =>
   masuk === true
     ? { nada: "aman" as const, label: "Masuk kriteria" }
     : masuk === false
       ? { nada: "buruk" as const, label: "Lewat batas" }
-      : { nada: "merek" as const, label: "Belum ada acuan" };
+      : { nada: "merek" as const, label: "Belum dinilai" };
 
 const rentangRupiah = (min: number, maks: number) => (min === maks ? rupiahSingkat(min) : `${rupiahSingkat(min)} – ${rupiahSingkat(maks)}`);
 
-/** Sebelum agen menulis: tampilkan opsi masuk kriteria agar manusia memilih vendor lebih dulu. */
-export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
-  const { contoh, sibuk, jalankanAgen } = useDataRencana();
-  const kandidat = urutKandidatVendor(opsi.kandidat_simulasi);
-  const punyaSimulasi = kandidat.length > 0;
-  const tabAwal = opsi.mode_demo && punyaSimulasi ? "simulasi" : "nyata";
-  const [tab, setTab] = useState<(typeof TAB_OPSI)[number]["nilai"]>(tabAwal);
-  const [terpilihIds, setTerpilihIds] = useState<string[]>(() => pilihanAwalKandidat(kandidat, opsi.mode_demo));
+/** Satu angka berarti harga brosur vendor itu sendiri. Kisaran kota bukan harga vendornya, jadi sebutannya dibedakan. */
+function hargaKandidat({ kota_kab, perkiraan_total_min: min, perkiraan_total_maks: maks }: KandidatVendorSimulasi) {
+  if (min === null || maks === null) return "";
+  return ` · ${min === maks ? "Harga brosur" : `Kisaran di ${kota_kab}`} ${rentangRupiah(min, maks)}`;
+}
 
-  const [vendorNama, setVendorNama] = useState("");
-  const [kategori, setKategori] = useState<Kategori>("katering");
-  const [saluran, setSaluran] = useState<SaluranPesan>("portal_vendor");
-  const [emailTujuan, setEmailTujuan] = useState("");
+/** Pilihan pengguna di kartu vendor. Disimpan halaman, supaya tidak hilang saat agen gagal atau drafnya ditarik. */
+export type IsianVendor = { tab: (typeof TAB_OPSI)[number]["nilai"]; ids: string[]; nama: string; kategori: Kategori; saluran: SaluranPesan; email: string };
+
+/** Sebelum agen menulis: tampilkan opsi masuk kriteria agar manusia memilih vendor lebih dulu. `galat` berisi alasan server menolak pilihan sebelumnya. */
+export function PilihOpsiVendor({ opsi, awal, galat, onKirim }: { opsi: OpsiVendor; awal?: IsianVendor; galat: string | null; onKirim: (isi: IsianVendor) => void }) {
+  const { data, contoh, modeNyata, sibuk, jalankanAgen } = useDataRencana();
+  // vendor simulasi hanya untuk rencana contoh
+  const demo = opsi.mode_demo && !modeNyata;
+  const kandidat = demo ? urutKandidatVendor(opsi.kandidat_simulasi) : [];
+  const punyaSimulasi = kandidat.length > 0;
+  const [isi, setIsi] = useState<IsianVendor>(
+    () => awal ?? { tab: punyaSimulasi ? "simulasi" : "nyata", ids: pilihanAwalKandidat(kandidat, demo), nama: "", kategori: "katering", saluran: contoh ? "simulasi" : "portal_vendor", email: "" },
+  );
+  const { tab, ids: terpilihIds, nama: vendorNama, kategori, saluran, email: emailTujuan } = isi;
+  const ganti = (x: Partial<IsianVendor>) => setIsi((s) => ({ ...s, ...x }));
   const [emailAktif, setEmailAktif] = useState<boolean | null>(null);
+  const formulir = useRef<HTMLDivElement>(null);
+  const kotakGalat = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (contoh) return;
@@ -78,19 +85,42 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
     };
   }, [contoh]);
 
+  // tombolnya ada di akhir kartu yang panjang, jadi alasan penolakannya dibawa ke layar
+  useEffect(() => {
+    if (!galat) return;
+    kotakGalat.current?.focus({ preventScroll: true });
+    kotakGalat.current?.scrollIntoView({ block: "center" });
+  }, [galat]);
+
   function ubahPilihan(id: string) {
-    setTerpilihIds((lama) => {
-      if (lama.includes(id)) return lama.filter((x) => x !== id);
-      const item = kandidat.find((v) => v.id === id);
-      if (!item || !bisaPilihKandidat(item, lama, kandidat, opsi.mode_demo)) return lama;
-      return [...lama, id];
+    const item = kandidat.find((v) => v.id === id);
+    if (terpilihIds.includes(id)) ganti({ ids: terpilihIds.filter((x) => x !== id) });
+    else if (item && bisaPilihKandidat(item, terpilihIds, kandidat, demo)) ganti({ ids: [...terpilihIds, id] });
+  }
+
+  /** Mengisi formulir dari daftar harga, lalu mengantar ke formulirnya karena letaknya bisa jauh dari baris yang ditekan. */
+  function pakaiAcuan(nama: string, jenis: Kategori) {
+    ganti({ tab: "nyata", nama, kategori: jenis });
+    requestAnimationFrame(() => {
+      formulir.current?.focus({ preventScroll: true });
+      formulir.current?.scrollIntoView({ block: "center" });
     });
   }
 
+  function kirim(pilihan: OpsiJalankanAgen) {
+    onKirim(isi);
+    void jalankanAgen(pilihan);
+  }
+
   const lewatEmail = saluran === "email_resend";
-  const emailValid = /^\S+@\S+\.\S+$/.test(emailTujuan.trim());
-  const emailMati = lewatEmail && emailAktif === false;
-  const pilihanSaluran = PILIHAN_SALURAN.filter((p) => p.nilai !== "simulasi" || opsi.mode_demo);
+  const emailValid = emailSah(emailTujuan);
+  const tanpaEmail = alasanTanpaEmail({ modeNyata, pasanganGabung: pihakDenganPeran(data.rencana, "calon_b").terhubung_perangkat === true, emailAktif });
+  const peringatan = galat ? (
+    <p ref={kotakGalat} role="alert" tabIndex={-1} className="flex items-start gap-3 rounded-kontrol bg-buruk-pucat p-3.5 outline-none">
+      <TriangleAlert className="mt-0.5 size-5 shrink-0 text-buruk" aria-hidden />
+      {galat}
+    </p>
+  ) : null;
 
   return (
     <li className={gayaKartu}>
@@ -106,18 +136,19 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
         ) : null}
       </div>
 
-      {punyaSimulasi ? <Tab label="Sumber vendor" pilihan={TAB_OPSI} nilai={tab} onUbah={setTab} panel="opsi-vendor" className="max-w-[460px]" /> : null}
+      {punyaSimulasi ? <Tab label="Sumber vendor" pilihan={TAB_OPSI} nilai={tab} onUbah={(t) => ganti({ tab: t })} panel="opsi-vendor" className="max-w-[460px]" /> : null}
 
       <div {...(punyaSimulasi ? panelTab("opsi-vendor", tab) : {})} className="flex flex-col gap-4">
         {tab === "simulasi" && punyaSimulasi ? (
           <>
             <p className="t-kecil text-teks-redup">
-              Tanya beberapa vendor sekaligus hanya untuk katering simulasi (maksimal 3). Untuk kategori lain, pilih satu vendor.
+              Harga brosur belum termasuk biaya tambahan.
+              {kandidat.filter((v) => v.bisa_ditanyai_bersama).length > 1 ? " Sampai tiga katering bisa ditanyai sekaligus. Untuk jenis lain, pilih satu vendor." : " Pilih satu vendor."}
             </p>
             <ul aria-label="Kandidat vendor simulasi" className="flex flex-col gap-2.5">
               {kandidat.map((v) => {
                 const dipilih = terpilihIds.includes(v.id);
-                const boleh = bisaPilihKandidat(v, terpilihIds, kandidat, opsi.mode_demo);
+                const boleh = bisaPilihKandidat(v, terpilihIds, kandidat, demo);
                 const status = statusKriteria(v.masuk_kriteria);
                 const idCek = `vendor-${v.id}`;
                 return (
@@ -138,7 +169,7 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
                         </span>
                         <span className="t-mini text-teks-redup">
                           {LABEL_KATEGORI_VENDOR[v.kategori]}
-                          {v.perkiraan_total_min !== null && v.perkiraan_total_maks !== null ? ` · Perkiraan ${rentangRupiah(v.perkiraan_total_min, v.perkiraan_total_maks)}` : ""}
+                          {hargaKandidat(v)}
                         </span>
                         <span className="t-mini text-teks-redup">{v.alasan_kriteria}</span>
                       </span>
@@ -147,8 +178,9 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
                 );
               })}
             </ul>
+            {peringatan}
             <div className="flex flex-wrap gap-3">
-              <Tombol disabled={sibuk !== null || terpilihIds.length === 0} onClick={() => void jalankanAgen({ vendor_ids: terpilihIds })}>
+              <Tombol disabled={sibuk !== null || terpilihIds.length === 0} onClick={() => kirim({ vendor_ids: terpilihIds })}>
                 Siapkan draf pesan
               </Tombol>
             </div>
@@ -185,10 +217,7 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
                           <Tombol
                             jenis="garis"
                             disabled={sibuk !== null}
-                            onClick={() => {
-                              setVendorNama(a.nama_item);
-                              setKategori(a.kategori);
-                            }}
+                            onClick={() => pakaiAcuan(a.nama_item, a.kategori)}
                             className="px-3 text-sm"
                           >
                             Pilih acuan ini
@@ -201,24 +230,21 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
               </div>
             ) : null}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <IsianTeks label="Nama vendor" maks={100} nilai={vendorNama} onUbah={setVendorNama} contoh="Mis. Katering Melati" disabled={sibuk !== null} />
-              <IsianPilihan label="Kategori" pilihan={PILIHAN_KATEGORI} nilai={kategori} onUbah={setKategori} disabled={sibuk !== null} />
-              <IsianPilihan label="Saluran kirim" pilihan={pilihanSaluran} nilai={saluran} onUbah={setSaluran} disabled={sibuk !== null} />
+            <div ref={formulir} role="group" aria-label="Vendor yang mau ditanyai" tabIndex={-1} className="grid gap-4 rounded-kontrol sm:grid-cols-2">
+              <IsianTeks label="Nama vendor" maks={100} nilai={vendorNama} onUbah={(nama) => ganti({ nama })} contoh="Mis. Katering Melati" disabled={sibuk !== null} />
+              <IsianPilihan label="Kategori" pilihan={PILIHAN_KATEGORI} nilai={kategori} onUbah={(k) => ganti({ kategori: k })} disabled={sibuk !== null} />
+              <IsianPilihan label="Saluran kirim" pilihan={pilihanSaluran(modeNyata, tanpaEmail)} nilai={saluran} onUbah={(s) => ganti({ saluran: s })} disabled={sibuk !== null} />
               {lewatEmail ? (
-                <IsianTeks label="Alamat email vendor" maks={160} nilai={emailTujuan} onUbah={setEmailTujuan} contoh="nama@vendor.id" disabled={sibuk !== null} />
+                <IsianTeks label="Alamat email vendor" maks={160} nilai={emailTujuan} onUbah={(email) => ganti({ email })} contoh="nama@vendor.id" disabled={sibuk !== null} />
               ) : null}
             </div>
-            {emailMati ? (
-              <p className="t-kecil rounded-kontrol bg-aksen-pucat p-3.5 text-aksen-teks">Server belum bisa mengirim email. Pilih portal vendor{opsi.mode_demo ? " atau vendor simulasi" : ""}.</p>
-            ) : lewatEmail && emailTujuan.trim().length > 0 && !emailValid ? (
-              <p className="t-kecil text-buruk">Periksa format alamat email vendor.</p>
-            ) : null}
+            {lewatEmail && emailTujuan.trim().length > 0 && !emailValid ? <p className="t-kecil text-buruk">Periksa format alamat email vendor.</p> : null}
+            {peringatan}
             <div className="flex flex-wrap gap-3">
               <Tombol
-                disabled={sibuk !== null || vendorNama.trim().length < 2 || (lewatEmail && (!emailValid || emailMati))}
+                disabled={sibuk !== null || vendorNama.trim().length < 2 || (lewatEmail && (!emailValid || tanpaEmail !== null))}
                 onClick={() =>
-                  void jalankanAgen({
+                  kirim({
                     vendor_pilihan: {
                       vendor_nama: vendorNama.trim(),
                       kategori,
@@ -240,7 +266,8 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
           <summary className="flex min-h-12 cursor-pointer items-center px-4 py-2.5 font-semibold">
             Lihat {opsi.kombinasi_paket.length} kombinasi paket (gedung + katering + WO)
           </summary>
-          <ul className="flex flex-col gap-3 border-t border-garis p-4">
+          <p className="t-kecil border-t border-garis px-4 pt-4 text-teks-redup">Tekan salah satu untuk menanyai vendornya.</p>
+          <ul className="flex flex-col gap-3 p-4">
             {opsi.kombinasi_paket.map((paket) => (
               <li key={paket.nama_paket} className="flex flex-col gap-2 rounded-kontrol bg-permukaan-2 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -248,25 +275,30 @@ export function PilihOpsiVendor({ opsi }: { opsi: OpsiVendor }) {
                   <Pil nada={paket.sesuai_batas ? "aman" : "buruk"}>{paket.sesuai_batas ? "Sesuai batas" : "Lewat batas"}</Pil>
                 </div>
                 <p className="t-kecil font-semibold tabular-nums">{rentangRupiah(paket.estimasi_min, paket.estimasi_maks)}</p>
-                <ul className="t-mini flex flex-col gap-1 text-teks-redup">
-                  {paket.rincian.map((item, idx) => (
-                    <li key={`${item.kategori}-${item.nama_item}-${idx}`} className="flex flex-wrap justify-between gap-2">
-                      <span>
-                        {item.nama_item}
+                <ul className="flex flex-col gap-1.5">
+                  {paket.rincian.map((item, idx) => {
+                    const v = vendorDariPaket(item);
+                    return (
+                      // tautan sumber tidak boleh berada di dalam tombol, jadi ditaruh di pojok atasnya
+                      <li key={`${item.kategori}-${item.nama_item}-${idx}`} className="relative">
+                        <button
+                          type="button"
+                          aria-disabled={sibuk !== null || undefined}
+                          onClick={() => sibuk === null && pakaiAcuan(v.nama, v.kategori)}
+                          className="t-kecil flex w-full flex-col items-start gap-0.5 rounded-kontrol border border-garis bg-permukaan px-3.5 py-2.5 text-left transition-colors hover:border-merek"
+                        >
+                          <span className="t-mini pr-16 text-teks-redup">{LABEL_KATEGORI_VENDOR[v.kategori]}</span>
+                          <span className="font-semibold wrap-anywhere">{item.nama_item}</span>
+                          <span className="tabular-nums">{rupiahSingkat(item.perkiraan)}</span>
+                        </button>
                         {item.sumber_url?.startsWith("https://") ? (
-                          <>
-                            {" "}
-                            (
-                            <a href={item.sumber_url} target="_blank" rel="noreferrer" className="text-aksen-teks underline underline-offset-2">
-                              Sumber
-                            </a>
-                            )
-                          </>
+                          <a href={item.sumber_url} target="_blank" rel="noreferrer" aria-label={`Sumber harga ${v.nama}`} className="t-mini absolute top-1 right-2 inline-flex min-h-8 items-center px-1.5 font-semibold text-aksen-teks underline underline-offset-2">
+                            Sumber
+                          </a>
                         ) : null}
-                      </span>
-                      <span className="tabular-nums">{rupiahSingkat(item.perkiraan)}</span>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               </li>
             ))}

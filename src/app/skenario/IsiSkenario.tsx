@@ -3,13 +3,14 @@
 import { Building2, Check, CircleHelp, Sparkles, TriangleAlert, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAgenOtomatis, useDataRencana } from "@/data/rencana";
-import type { CekSubsidi, Komparasi, KomparasiSkemaRumah, RencanaKpr } from "@/data/tipe";
+import type { CekSubsidi, Komparasi, KomparasiSkemaRumah, RencanaKpr, StatusRencana } from "@/data/tipe";
 import { LABEL_KONDISI_RUMAH, LABEL_SKEMA_HUNIAN, benturanUnik, biayaGedungTampil, isianLengkap, keteranganBunga, pihakDenganPeran, setujuBerdua, skenarioTarget, sudahSetuju } from "@/data/turunan";
 import { AgenGagal } from "@/komponen/kerangka/AgenGagal";
 import { AgenBekerja } from "@/komponen/kerangka/AgenBerjalan";
 import { AktivitasAgen } from "@/komponen/kerangka/AktivitasAgen";
 import { IsiHalaman, KepalaHalaman } from "@/komponen/kerangka/KepalaHalaman";
 import { DaftarAksiDisarankan, KartuDewanAgen } from "@/komponen/kerangka/LiveAgenPanel";
+import { PerluHitungUlang } from "@/komponen/kerangka/PerluHitungUlang";
 import { PerluRencana } from "@/komponen/kerangka/PerluRencana";
 import { PilSetuju } from "@/komponen/kerangka/PilStatus";
 import { BarisNilai, Garis, Kartu } from "@/komponen/ui/Kartu";
@@ -18,9 +19,20 @@ import { BatangTumbuh, Muncul } from "@/komponen/ui/Muncul";
 import { Pil } from "@/komponen/ui/Pil";
 import { TautanTombol, Tombol } from "@/komponen/ui/Tombol";
 import { persenDariBp, rupiahSingkat } from "@/lib/format";
+import { CekPasar } from "./CekPasar";
 import { RumahDicari, RumahTerjangkau } from "./RumahTerjangkau";
 
 const JUDUL = "Pilih besar pesta";
+
+type Ajakan = { teks: string; tombol: string; ke: string };
+const AJAKAN_PESAN: Ajakan = { teks: "Kalian berdua sudah setuju. Agen boleh menyusun pesan ke vendor.", tombol: "Lanjut ke pesan vendor", ke: "/pesan" };
+/** Setelah pesan terkirim, angka yang berubah tidak perlu disetujui lagi di halaman ini. Langkah berikutnya ada di halaman lain. */
+const AJAKAN_LANJUT: Partial<Record<StatusRencana, Ajakan>> = {
+  MENUNGGU_BALASAN: { teks: "Pesan ke vendor sudah terkirim. Balasannya nanti dihitung dengan angka ini.", tombol: "Buka pesan vendor", ke: "/pesan" },
+  MEMERIKSA_BIAYA: { teks: "Angka ini belum memuat biaya dari balasan vendor. Agen menghitungnya lagi di Penawaran.", tombol: "Buka penawaran", ke: "/penawaran" },
+  MENUNGGU_KUNCI: { teks: "Biaya dari vendor sudah dihitung. Kalian tinggal menyetujui rencana akhirnya.", tombol: "Lanjut ke persetujuan", ke: "/persetujuan" },
+  TERKUNCI: { teks: "Rencana kalian sudah terkunci.", tombol: "Lihat rencana", ke: "/persetujuan" },
+};
 
 export function IsiSkenario() {
   return (
@@ -48,7 +60,7 @@ function Muatan() {
           </>
         }
       />
-      <IsiHalaman>{!giliranAgen ? <Isi /> : !lengkap ? <BelumLengkap /> : galatAgen ? <AgenGagal /> : <AgenBekerja kerja="hitung" tema="skenario" />}</IsiHalaman>
+      <IsiHalaman>{!giliranAgen ? data.rencana.skenario.length ? <Isi /> : <PerluHitungUlang /> : !lengkap ? <BelumLengkap /> : galatAgen ? <AgenGagal /> : <AgenBekerja kerja="hitung" tema="skenario" />}</IsiHalaman>
     </>
   );
 }
@@ -66,7 +78,7 @@ function BelumLengkap() {
 }
 
 function Isi() {
-  const { data, peran, dewanAgen, aksiDisarankan } = useDataRencana();
+  const { data, contoh, peran, dewanAgen, aksiDisarankan } = useDataRencana();
   const router = useRouter();
   const { rencana: r, komparasi, komparasiSkema, rumahTerdekat, rumahMenyusul, subsidi, hitunganMenyusul } = data;
   const target = skenarioTarget(r);
@@ -74,7 +86,9 @@ function Isi() {
   const setuju = setujuBerdua(r, "batas_pesta");
   const danaKurang = target !== undefined && !target.detail_hitung.sanggup_dibayar;
   const lain = pihakDenganPeran(r, peran === "calon_a" ? "calon_b" : "calon_a").nama;
-  const bisaSkip = useBisaSkip("batas_pesta") && !danaKurang;
+  const ajakan = setuju ? AJAKAN_PESAN : AJAKAN_LANJUT[r.status];
+  const bisaSkip = useBisaSkip("batas_pesta") && !danaKurang && !ajakan;
+  const pakaiKpr = r.rencana_kpr?.jenis === "biasa" || r.rencana_kpr?.jenis === "subsidi";
 
   return (
     <>
@@ -150,17 +164,20 @@ function Isi() {
       {hitunganMenyusul ? <HitunganDicari /> : !komparasi && isianLengkap(r) ? <HitunganGagal /> : null}
       {komparasiSkema ? <KartuKomparasiSkema skema={komparasiSkema} aktif={r.rencana_kpr?.jenis} /> : null}
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:gap-5">
-        {komparasi && r.rencana_kpr ? <GrafikCicilan komparasi={komparasi} kpr={r.rencana_kpr} /> : null}
+      <div className="flex flex-col gap-4 empty:hidden lg:flex-row lg:gap-5">
+        {/* cash tidak memakai bunga bank, jadi tidak ada uang muka KPR yang perlu dibandingkan */}
+        {komparasi && r.rencana_kpr && pakaiKpr ? <GrafikCicilan komparasi={komparasi} kpr={r.rencana_kpr} /> : null}
         {subsidi ? <KartuSubsidi subsidi={subsidi} /> : null}
       </div>
+
+      {contoh ? null : <CekPasar kota={r.kota_kab} />}
 
       <Muncul sebagai="section" className="flex flex-col gap-4 rounded-kartu bg-band p-5 text-di-atas-band md:flex-row md:items-center md:gap-5 md:px-7 md:py-6">
         <div className="flex-1">
           <h2 className="t-h2">Batas pesta {rupiahSingkat(target?.biaya_pesta ?? 0)}</h2>
           <p className="text-band-redup">
-            {setuju
-              ? "Kalian berdua sudah setuju. Agen boleh menyusun pesan ke vendor."
+            {ajakan
+              ? ajakan.teks
               : sudahSetuju(r, peran, "batas_pesta")
                 ? `Persetujuanmu tersimpan. Sekarang giliran ${lain}.`
                 : danaKurang
@@ -169,7 +186,7 @@ function Isi() {
           </p>
           {bisaSkip ? <p className="t-kecil mt-1 text-band-redup">{CATATAN_SKIP}</p> : null}
         </div>
-        {setuju ? <Tombol onClick={() => router.push("/pesan")}>Lanjut ke pesan vendor</Tombol> : danaKurang ? <Tombol onClick={() => router.push("/profil")}>Ubah syarat</Tombol> : <TombolSetuju objek="batas_pesta" kata="Setujui" />}
+        {ajakan ? <Tombol onClick={() => router.push(ajakan.ke)}>{ajakan.tombol}</Tombol> : danaKurang ? <Tombol onClick={() => router.push("/profil")}>Ubah syarat</Tombol> : <TombolSetuju objek="batas_pesta" kata="Setujui" />}
         {bisaSkip ? <TombolSkip objek="batas_pesta" jenis="band" sesudah={() => router.push("/pesan")} /> : null}
       </Muncul>
     </>

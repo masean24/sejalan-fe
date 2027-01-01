@@ -20,6 +20,8 @@ export function KepalaRingkasan({ ringkasan }: { ringkasan: RingkasanKeluarga })
 /** Isi ringkasan untuk keluarga. Dipakai panel di layar dan lembar cetak, supaya keduanya selalu sama. */
 export function IsiRingkasan({ ringkasan }: { ringkasan: RingkasanKeluarga }) {
   const gedung = biayaGedungTampil(ringkasan.skenario[0], ringkasan.biaya_gedung);
+  // chat tempelan dan vendor yang tidak jadi dipakai bukan bagian dari rencana ini
+  const dipakai = ringkasan.temuan_penawaran_vendor.filter((v) => v.dihitung === true);
   return (
     <>
       <p className="t-kecil flex items-center gap-2.5 rounded-kontrol bg-aman-pucat p-3.5 text-aman">
@@ -46,10 +48,10 @@ export function IsiRingkasan({ ringkasan }: { ringkasan: RingkasanKeluarga }) {
         </ul>
       </div>
 
-      {ringkasan.temuan_penawaran_vendor.length ? (
+      {dipakai.length ? (
         <div className="flex flex-col gap-2 print:block print:space-y-2">
           <h3 className="t-h3 break-after-avoid">Rincian penawaran vendor</h3>
-          {ringkasan.temuan_penawaran_vendor.map((v, idx) => (
+          {dipakai.map((v, idx) => (
             <div key={`${v.vendor_nama}-${idx}`} className={`${KARTU} flex flex-col gap-1.5 border border-garis`}>
               <p className="font-semibold wrap-anywhere">{v.vendor_nama}</p>
               {v.biaya

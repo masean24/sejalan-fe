@@ -150,7 +150,7 @@ describe("balasan vendor", () => {
   it("menempelkan setiap biaya pada kalimat asalnya, tanpa memotong angka rupiah", () => {
     const p = pecahBalasan(isi_asli, biaya);
     expect(p.map((x) => x.teks).join(" ")).toBe(isi_asli);
-    expect(p.filter((x) => x.biaya).map((x) => x.biaya?.jenis)).toEqual(["katering", "layanan_pajak", "listrik", "lembur"]);
+    expect(p.flatMap((x) => x.biaya.map((b) => b.jenis))).toEqual(["katering", "layanan_pajak", "listrik", "lembur"]);
   });
 
   it("harga paket utama bukan biaya tambahan", () => {
@@ -180,7 +180,7 @@ describe("balasan vendor", () => {
   it("dua biaya di satu kalimat tetap tampil keduanya", () => {
     const b = (id: string, kutipan: string) => ({ id, jenis: id, nilai: 1000, kutipan, perlu_ditanyakan: false });
     const p = pecahBalasan("Genset Rp1.000 dan parkir Rp1.000.", [b("genset", "Genset Rp1.000"), b("parkir", "parkir Rp1.000")]);
-    expect(p.flatMap((x) => (x.biaya ? [x.biaya.id] : []))).toEqual(["genset", "parkir"]);
+    expect(p.map((x) => x.biaya.map((b) => b.id))).toEqual([["genset", "parkir"]]);
   });
 });
 

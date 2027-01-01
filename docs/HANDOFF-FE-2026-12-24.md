@@ -1,25 +1,49 @@
 # Handoff frontend Sejalan
 
-Tanggal: 24 Desember 2026
+Tanggal: 24 Desember 2026, diperbarui 1 Januari 2027
 Untuk: siapa pun di tim yang melanjutkan `sejalan-fe`
-Kode terakhir: `30744ce` di `main`, sudah tayang di <https://sejalan-fe.vercel.app>
+Kode: commit yang memuat dokumen ini. Versi sebelumnya `fbc8aeb` (27 Desember)
 
 ## 1. Keadaan sekarang
 
 - Semua fitur P0 di [PRD](prd/PRD.md) berjalan. Alur contoh selesai dari Profil sampai rencana terkunci.
-- Website memakai backend live `https://sejalan-be.vercel.app` (kode `e61c143`).
-- 85 tes, lint, pemeriksaan tipe, build, dan GitHub Actions lulus.
-- Setiap push ke `main` langsung tayang lewat Vercel.
+- Website tayang di <https://sejalan-fe.vercel.app>. Setiap push ke `main` langsung tayang lewat Vercel.
+- Backend live `https://sejalan-be.vercel.app` memakai kontrak API v2.4.0, termasuk PR #5 (1 Januari).
+- 272 tes unit, 124 tes browser, lint, pemeriksaan tipe, build, dan batas ukuran JavaScript lulus.
 
-Yang baru sejak handoff 23 Desember:
+### Yang berubah sejak 24 Desember
 
-| Fitur | Berkas utama |
+| Perubahan | Berkas utama | Oleh |
+| --- | --- | --- |
+| Tanya tiga katering sekaligus, lalu bandingkan total sebenarnya | `src/app/pesan/KartuKelompok.tsx`, `src/app/penawaran/TotalKatering.tsx` | Khalil |
+| Tombol "Skip" menjadi "Setujui untuk berdua", dan menu "Persetujuan" menjadi "Setujui" | `src/komponen/ui/Persetujuan.tsx`, `src/komponen/kerangka/menu.ts` | Khalil |
+| Hapus rencana dan keluar dari perangkat | `src/app/profil/DataKalian.tsx` | Khalil |
+| Halaman lebih cepat terbuka, dan pustaka Motion diganti CSS | `src/data/pembuka.ts`, `src/data/sesi.ts`, `src/komponen/ui/Muncul.tsx` | Khalil |
+| Tes browser, batas ukuran JavaScript, dan pencarian kunci rahasia di CI | `e2e/`, `scripts/`, `.github/workflows/periksa.yml` | Khalil |
+| Pilih vendor dulu, baru agen menulis pesan | `src/app/pesan/KartuKelompok.tsx` | Raihan |
+| Sewa gedung dipisah dari kebutuhan lain | `src/app/profil/PerkiraanGedungPanel.tsx` | Raihan |
+
+### Yang berubah 1 Januari, mengikuti PR #5 di backend
+
+| Perubahan | Berkas utama |
 | --- | --- |
-| Bandingkan vendor dari chat yang ditempel | `src/app/penawaran/BandingkanVendor.tsx`, `src/data/turunan.ts` |
-| Hasil survei di beranda | `src/komponen/beranda/AdeganBukti.tsx`, `src/data/bukti.ts` |
-| Rumah yang masih terjangkau setelah pesta | `src/app/skenario/RumahTerjangkau.tsx`, `src/komponen/beranda/AdeganRumah.tsx` |
-| Tombol Skip untuk demo satu perangkat | `src/komponen/ui/Persetujuan.tsx`, `lewatiPersetujuan` di `src/data/rencana.tsx` |
-| Kartu rekomendasi hijau dan mode gelap tanpa ungu | `src/komponen/ui/Pil.tsx`, `src/app/globals.css` |
+| Halaman Setujui tidak lagi kosong, dan Pesan tidak lagi macet, saat versi rencana naik di tengah jalan | `src/data/selaras.ts`, `src/komponen/kerangka/PerluHitungUlang.tsx`, `src/app/pesan/IsiPesan.tsx` |
+| Pilihan vendor tetap ada beserta isiannya saat server menolak, dan draf bisa ditukar lewat "Pilih vendor lain" | `src/app/pesan/KartuKelompok.tsx`, `src/app/pesan/KartuDraf.tsx` |
+| Vendor simulasi hanya untuk rencana contoh. Email hanya untuk Mode Nyata setelah pasangan bergabung | `src/data/pesan-vendor.ts` |
+| Harga gedung langsung mengikuti kota yang dipilih, dan sewa dari penawaran bisa dipakai di rencana | `src/app/profil/PerkiraanGedungPanel.tsx`, `src/app/penawaran/IsiPenawaran.tsx` |
+| Promo KPR dan harga vendor bisa dicari di web dari halaman Skenario | `src/app/skenario/CekPasar.tsx` |
+| Rencana terkunci menutup tempel chat, tautan keluarga, dan saran agen, karena backend menolaknya | `src/app/penawaran/BandingkanVendor.tsx`, `src/komponen/kerangka/LiveAgenPanel.tsx` |
+
+### Yang berubah 30 Desember
+
+| Perubahan | Berkas utama |
+| --- | --- |
+| Judul rumah di beranda menjadi "Rencana rumah setelah pesta". Judul lama terkesan menyindir | `src/komponen/beranda/AdeganRumah.tsx` |
+| Tombol "Pakai angka ini" di layar pertama Profil, khusus rencana contoh | `src/app/profil/ModeNyataKartu.tsx`, `src/app/profil/IsiProfil.tsx` |
+| Istilah teknis di jejak agen diganti kalimat biasa | `tanpaIstilah` di `src/data/turunan.ts` |
+| Hasil Bandingkan vendor tetap ada setelah halaman dimuat ulang | `src/data/tempelan.ts` |
+| Harga rumah yang disusun tim berlabel "Perkiraan tim", dan tautannya disebut "Acuan tren harga" | `src/komponen/rumah/AsalHarga.tsx` |
+| Pilihan vendor membedakan "Harga brosur" dari "Kisaran di" kotanya | `src/app/pesan/KartuKelompok.tsx` |
 
 ## 2. Mulai bekerja
 
@@ -32,9 +56,9 @@ npm install
 npm run dev
 ```
 
-Sebelum `npm run dev`, salin `.env.example` menjadi `.env.local` dan isi tiga nilainya. URL dan kunci publishable Supabase ada di dashboard Supabase milik backend. Tanpa `NEXT_PUBLIC_API_URL`, website memutar rekaman dari `src/data/rekaman.json`, jadi tampilan tetap bisa dikerjakan tanpa backend.
+Sebelum `npm run dev`, salin `.env.example` menjadi `.env.local` dan isi tiga nilainya. URL dan kunci publishable Supabase ada di dashboard Supabase milik backend, yang dipegang Raihan. Tanpa `NEXT_PUBLIC_API_URL`, website memutar rekaman dari `src/data/rekaman.json`, jadi tampilan tetap bisa dikerjakan tanpa backend.
 
-Baca dulu `AGENTS.md`, [STRUKTUR](STRUKTUR.md), dan PRD. Alur data singkatnya:
+Baca dulu `AGENTS.md`, [STRUKTUR](STRUKTUR.md), [KEPUTUSAN](KEPUTUSAN.md), dan PRD. Alur data singkatnya:
 
 1. `src/data/klien.ts` memanggil API lewat `/api-sejalan/...`, yang diteruskan Next.js ke backend.
 2. `src/data/rencana.tsx` menyimpan status untuk semua halaman (`useDataRencana`).
@@ -42,70 +66,79 @@ Baca dulu `AGENTS.md`, [STRUKTUR](STRUKTUR.md), dan PRD. Alur data singkatnya:
 
 ## 3. Menunggu backend
 
-Branch [`perbaiki-jejak-agen`](https://github.com/masean24/sejalan-be/compare/main...perbaiki-jejak-agen) di `sejalan-be` (`24a3e9f`) belum digabung. Sampai branch itu tayang, website live masih menampilkan tiga kesalahan:
+### Periksa setelah website tayang
 
-| Yang salah di layar | Hasil yang benar |
+Perubahan 30 Desember dan 1 Januari baru diuji dengan kode backend yang dijalankan lokal, tanpa layanan AI.
+
+- [ ] Buka Pesan di rencana contoh. Rasa Asri Rp60 juta, Pawon Kirana Asih Rp55,5 juta, Saji Wening Rp45 juta, dan Aula Taman Teduh Rp28 juta berlabel "Lewat batas".
+- [ ] Lanjutkan dengan tiga katering sampai rencana terkunci. Hasil akhirnya 250 tamu, Rp120 juta, dan 20 bulan. Ulangi minimal 3 kali.
+- [ ] Ulangi dengan Aula Taman Teduh saja. Di Penawaran muncul saran memperbarui sewa gedung ke Rp28 juta. Setelah dipakai, agen memeriksa ulang dan halaman Setujui tetap berisi tiga pilihan.
+
+### Riwayat migrasi Supabase
+
+Menurut catatan backend, semua migrasi sampai 019 sudah aktif, tetapi riwayatnya tidak cocok dengan nama berkas: 013–017 belum tercatat (27 Desember), 018 tercatat sebagai `20261227155102`, dan 019 sebagai `20270101130102`. Jangan menjalankan `supabase db push` sebelum ini dirapikan. Dari folder `sejalan-be` yang sudah tertaut ke proyeknya, cek dulu keadaannya:
+
+```bash
+npx supabase migration list --linked
+```
+
+Kalau masih sama, pemegang proyek Supabase (Raihan) menjalankan dua perintah ini. Keduanya hanya mengubah catatan riwayat, bukan isi database.
+
+```bash
+npx supabase migration repair --linked --status applied 202612250001 202612250002 202612250003 202612250004 202612260001 202612270001 202701010001
+npx supabase migration repair --linked --status reverted 20261227155102 20270101130102
+```
+
+Tulis `--linked` di setiap perintah. Tanpa itu, versi CLI yang baru mengubah riwayat database lokal.
+
+### Email vendor
+
+Kodenya sudah ada, tetapi belum aktif. Backend butuh `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_REPLY_DOMAIN`, dan `RESEND_WEBHOOK_SECRET`.
+
+## 4. Pekerjaan berikutnya
+
+### 4.1 Uji yang belum dilakukan
+
+- [ ] Mode Nyata dengan dua ponsel sungguhan.
+- [ ] 5 orang di luar tim mencoba website, lalu menjelaskan ulang mengapa satu vendor lebih hemat.
+- [ ] Kebocoran batas dana rahasia. Target PRD 20 percobaan, dan baru 2 yang tercatat di sana.
+- [ ] Firefox, iPhone sungguhan, dan pembaca layar.
+
+### 4.2 Waktu tunggu agen saat merekam video
+
+Diukur di website live pada 30 Desember, sebelum perubahan hari itu:
+
+| Langkah | Lama |
 | --- | --- |
-| Penawaran, putaran 2: Rp131,5 juta siap dalam 20 bulan, "Lolos batas" | 23 bulan, "Dicoba lagi" |
-| Putaran 1 kadang menyebut vendor "penuh" | Menyebut biaya sebenarnya melewati batas |
-| Rias "Rp400.000 per orang" dikali jumlah tamu | Ditandai "Tanyakan", tidak masuk total |
+| Menyusun skenario | 10 detik |
+| Menulis pesan untuk tiga katering | 11 detik |
+| Mengirim, menerima balasan, dan memeriksa biaya | 14 detik |
 
-Website tidak perlu diubah untuk ketiganya. Setelah backend di-deploy:
+Video lomba paling lama 3 menit, jadi siapkan narasi untuk mengisi waktu tunggunya.
 
-- [ ] Jalankan alur contoh sampai Penawaran. Tiga putarannya harus Rp135 juta (23 bulan), Rp131,5 juta (23 bulan), lalu Rp120 juta (20 bulan, 250 tamu).
-- [ ] Di Bandingkan vendor, pilih jenis Rias dan tempel `Paket rias pengantin 10 juta. Tambah rias ibu Rp400.000 per orang.` Totalnya harus Rp10 juta.
-- [ ] Ulangi alur contoh minimal 3 kali dengan AI asli. Perbaikan ini baru diuji dengan AI tiruan.
+### 4.3 Perbaikan kecil
 
-## 4. Pekerjaan frontend berikutnya
+- **Label harga di beranda.** Masih tertulis "Sampai Rp500 juta" walau harganya tunggal. Pakai `hargaTunggal` dari `src/data/katalog.ts` di `src/komponen/beranda/AdeganRumah.tsx`.
+- **Perbandingan vendor hanya ada di browser yang menempel chatnya.** Supaya terlihat di HP pasangan, backend perlu mengirim `total_biaya_terbongkar` dan `skor_transparansi` di `GET /api/rencana/:id/penawaran`.
+- **31 dari 52 harga rumah masih perkiraan tim,** terutama rumah bekas dan siap huni. Ganti hanya bila ada harganya di halaman resmi pengembang. Ubah CSV di backend dulu, lalu rekam ulang ke `src/data/katalog-rumah.json` dan `src/data/rumah-contoh.json`.
 
-Urut dari yang paling terasa bagi juri.
+### 4.4 Batas yang sudah diketahui
 
-### 4.1 Profil di ponsel: tombol utama terlalu jauh
-
-Di layar 375 px, "Susun skenario" ada sekitar 3.000 px dari atas, hampir 4 layar. Tombol paling menonjol di layar pertama justru "Mulai rencana nyata".
-
-- Berkas: `src/app/profil/IsiProfil.tsx`, `src/app/profil/ModeNyataKartu.tsx`
-- Selesai jika: di mode contoh, "Susun skenario" terlihat tanpa menggulir di 375 dan 1440 px, dan Mode Nyata tetap bisa dibuka.
-
-### 4.2 Istilah teknis di jejak agen
-
-Kalimat putaran datang dari backend dan masih memuat "Goal-Seeking Solver" dan "Audit". `tanpaIstilah` di `src/data/turunan.ts` baru dipakai untuk judul, belum untuk `strategi`.
-
-- Berkas: `src/komponen/kerangka/LiveAgenPanel.tsx` (dua tempat yang menampilkan `strategi`), `src/data/turunan.ts`
-- Selesai jika: tidak ada istilah Inggris di jejak penyusunan ulang, dan ada tesnya.
-
-### 4.3 Gambar pratinjau saat tautan dibagikan
-
-Tautan website belum punya gambar pratinjau di WhatsApp atau Instagram. Poster lomba juga akan memuat kode QR ke alamat ini.
-
-- Berkas: `src/app/layout.tsx`, ditambah berkas `opengraph-image`. Baca panduannya di `node_modules/next/dist/docs/` dulu, karena versi Next.js ini berbeda dari yang umum.
-- Selesai jika: `og:image` muncul di HTML beranda, ukuran 1200 × 630.
-
-### 4.4 Sinkronkan katalog rumah
-
-Data rumah di frontend adalah salinan dari backend. Saat ini 31 dari 34 baris masih memakai tautan Rumah123, dan sumbernya akan diganti di backend.
-
-- Berkas: `src/data/katalog-rumah.json` dan `src/data/rumah-contoh.json`
-- Kerjakan setelah CSV di backend final. Ambil ulang dari API, jangan mengedit angkanya dengan tangan.
-- Selesai jika: tidak ada tautan `rumah123.com` di `src/data/`, dan harganya memang ada di sumber yang ditulis. Baris tanpa sumber yang cocok diberi label "perkiraan".
-
-### 4.5 Hasil perbandingan hilang saat halaman dimuat ulang
-
-Hasilnya hanya disimpan di memori (`tempelan` di `src/data/rencana.tsx`). Daftar penawaran dari backend belum memuat total dan skornya, padahal website tidak boleh menghitung uang. Jadi perlu tambahan dari backend dulu: `total_biaya_terbongkar` dan `skor_transparansi` di `GET /api/rencana/:id/penawaran`.
-
-### 4.6 Uji yang belum dilakukan
-
-- [ ] Mode Nyata dengan dua ponsel setelah perubahan terakhir
-- [ ] 5 orang di luar tim mencoba website, lalu menjelaskan ulang mengapa satu vendor lebih hemat
-- [ ] Waktu tunggu agen. Pengukuran terakhir: 25 detik untuk skenario, 10 detik untuk draf pesan, dan 13 detik untuk balasan. Video lomba paling lama 3 menit
+- Dua orang yang menyimpan pada detik yang hampir sama masih bisa saling menimpa, karena backend belum memeriksa versi saat menyimpan.
+- `script-src` di header keamanan belum dibatasi.
+- Kalimat pemberitahuan data yang dibaca AI belum diperiksa orang yang paham hukum.
 
 ## 5. Hal yang mudah salah
 
 - **Website tidak menghitung uang.** Kalau angka salah, perbaiki di backend.
-- **Persetujuan berlaku untuk satu versi.** Hasil perbandingan juga sengaja kosong lagi saat versi rencana berubah.
+- **Teks harus halus.** Jangan menyindir atau menghakimi pembaca. Alasannya ada di [KEPUTUSAN](KEPUTUSAN.md).
+- **Harga brosur bukan total.** Selalu tulis bahwa biaya tambahannya belum terhitung. Harga yang disusun tim tidak boleh disebut "Sumber".
+- **Persetujuan berlaku untuk satu versi.** Hasil perbandingan vendor juga kosong lagi saat versi rencana berubah.
+- **Versi naik tidak mengubah status.** Backend mengosongkan skenario dan menolak draf lama, tetapi statusnya tetap. Setelah mengubah rencana, panggil `selaraskanVersi`. Versi juga bisa naik dari HP pasangan atau masukan keluarga, jadi tiap halaman harus punya tampilan saat skenarionya kosong.
 - **Batas dana rahasia** pihak lain tidak pernah ditampilkan atau disimpan di browser.
+- **"Setujui untuk berdua" hanya ada di mode contoh.** Backend menolak persetujuan atas nama pasangan di Mode Nyata.
+- **JavaScript tiap halaman dibatasi 200 KB,** dan halaman Pesan sudah 196 KB. Jangan memasang lagi pustaka animasi. Pakai CSS.
 - **`rapikanChatVendor`** di `src/lib/teks-vendor.ts` hanya merapikan tulisan, misalnya "/pax" menjadi "per pax". Jangan mengubah angkanya.
-- **Skip hanya ada di mode contoh.** Backend menolak persetujuan atas nama pasangan di Mode Nyata.
 - **Mengganti gambar** harus dengan nama berkas baru, karena Next.js menyimpan gambar lama berdasarkan namanya. Tiap gambar punya versi `-terang` dan `-malam`.
 - **Warna** hanya dari token di `src/app/globals.css`. Periksa 1440 dan 375 px, mode terang dan gelap.
 - **Beranda** memakai adegan yang ditambat saat digulir. Setelah mengubahnya, muat ulang halaman di tengah adegan dan pastikan tidak berkedip atau melompat.
@@ -116,9 +149,21 @@ Hasilnya hanya disimpan di memori (`tempelan` di `src/data/rencana.tsx`). Daftar
 ```bash
 npm run lint
 npm run typecheck
-npm test
+npm run test:cakupan
 npm run build
+npm run ukur-js
+npm run cari-rahasia
 ```
+
+Tes browser butuh browser dari Playwright, atau Chrome yang sudah terpasang:
+
+```bash
+npx playwright install chromium
+npm run build:e2e
+npm run e2e
+```
+
+Di Windows, `$env:E2E_CHROMIUM = "C:/Program Files/Google/Chrome/Application/chrome.exe"` di PowerShell memakai Chrome yang ada, jadi baris pertama tidak perlu. Setelah selesai, jalankan `npm run build` lagi, karena hasil `build:e2e` tersambung ke backend tiruan.
 
 - Tambahkan satu baris di [CATATAN-AI](CATATAN-AI.md) jika memakai AI.
 - Jangan menambahkan AI sebagai co-author atau kontributor.
@@ -132,8 +177,13 @@ npm run build
 | **4 Januari** | **Pendaftaran ditutup** |
 | **6 Januari, 23.59 WIB** | **Pengumpulan ditutup.** Setelah itu kode tidak boleh diubah |
 
-Semua kotak di [daftar periksa](lomba/DAFTAR-PERIKSA.md) masih kosong. Di repo belum ada proposal, poster, video, surat orisinalitas, maupun lisensi.
+Ke-17 kotak di [daftar periksa](lomba/DAFTAR-PERIKSA.md) masih kosong. Di repo belum ada proposal, poster, video, surat orisinalitas, maupun lisensi.
 
-Kolom nama yang masih "(isi)" di [CATATAN-AI](CATATAN-AI.md) perlu dilengkapi, karena catatan itu menjadi bahan deklarasi AI di surat orisinalitas.
+Kolom "Diperiksa oleh" di [CATATAN-AI](CATATAN-AI.md) masih "(isi)" di hampir semua baris, dan di sekitar separuh baris `sejalan-be`. Isi sendiri setelah membaca hasilnya, karena catatan itu menjadi bahan deklarasi AI di surat orisinalitas.
 
-Yang masih harus diputuskan tim: lisensi repositori, nama Sejalan setelah merek dan domainnya dicek, dan apakah panitia menerima dua repositori.
+Yang masih harus diputuskan tim:
+
+1. Lisensi repositori.
+2. Pemakaian nama usaha asli di harga acuan vendor saat demo.
+3. Nama Sejalan, setelah merek dan domainnya dicek.
+4. Apakah panitia menerima dua repositori.

@@ -1,7 +1,9 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { keadaanPilihVendor, opsiKosong } from "@/data/pesan-vendor";
 import { useAgenOtomatis, useDataRencana, usePantau } from "@/data/rencana";
 import type { OpsiVendor, PesanVendor } from "@/data/tipe";
 import { ditujuPesan, emailBelumSampai, pesanAktif, setujuBerdua, sudahSampai, susunThread } from "@/data/turunan";
@@ -15,7 +17,7 @@ import { Pil } from "@/komponen/ui/Pil";
 import { TautanTombol, Tombol } from "@/komponen/ui/Tombol";
 import { jamWib } from "@/lib/format";
 import { KartuDraf } from "./KartuDraf";
-import { KartuKelompok, PilihOpsiVendor } from "./KartuKelompok";
+import { KartuKelompok, PilihOpsiVendor, type IsianVendor } from "./KartuKelompok";
 import { KartuLanjut, KartuPortal, KartuTahap } from "./PanelPutaran";
 import { BatasPutaran, DaftarPercakapan, Menunggu, NAMA_SALURAN } from "./Percakapan";
 
@@ -28,7 +30,7 @@ export function IsiPesan() {
 }
 
 function Muatan() {
-  const { data, galatAgen, agenTerputus, modeNyata, sibuk, infoPortal, emailGagal, skorTransparansi, segarkan, ambilOpsiVendor } = useDataRencana();
+  const { data, galatAgen, agenTerputus, modeNyata, sibuk, infoPortal, emailGagal, skorTransparansi, segarkan, ambilOpsiVendor, ubahPilihanVendor } = useDataRencana();
   const { kalimat } = useKabarAgen("tulis");
   const r = data.rencana;
   const pesan = pesanAktif(r);
@@ -43,11 +45,13 @@ function Muatan() {
   // draf lama sedang ditarik untuk diganti pertanyaan baru
   const menggantiDraf = sibuk === "agen" && r.status === "MENUNGGU_IZIN_KIRIM";
   const menulis = boleh && (r.status === "MENYUSUN_PESAN" || menggantiDraf);
+  // versi rencana naik setelah pesannya ditulis, misalnya karena masukan keluarga. Server tidak mau mengirim draf lama itu.
+  const kedaluwarsa = boleh && r.status === "MENUNGGU_IZIN_KIRIM" && !draf && !menggantiDraf;
 
   const [hasilOpsi, setHasilOpsi] = useState<{ kunci: string; nilai: OpsiVendor | null }>({ kunci: "", nilai: null });
   const kunciOpsi = `${r.id}-${r.versi}-${r.kota_kab}-${r.target_tamu}`;
   useEffect(() => {
-    if (!menulis || galatAgen) return;
+    if (!menulis) return;
     let aktif = true;
     void ambilOpsiVendor().then((nilai) => {
       if (aktif) setHasilOpsi({ kunci: kunciOpsi, nilai });
@@ -55,13 +59,13 @@ function Muatan() {
     return () => {
       aktif = false;
     };
-  }, [menulis, galatAgen, kunciOpsi, ambilOpsiVendor]);
+  }, [menulis, kunciOpsi, ambilOpsiVendor]);
 
-  const memuatOpsi = menulis && sibuk !== "agen" && !galatAgen && hasilOpsi.kunci !== kunciOpsi;
-  const opsi = hasilOpsi.kunci === kunciOpsi ? hasilOpsi.nilai : null;
+  const memuatOpsi = menulis && sibuk !== "agen" && hasilOpsi.kunci !== kunciOpsi;
+  const opsi = hasilOpsi.kunci === kunciOpsi ? (hasilOpsi.nilai ?? (modeNyata ? opsiKosong(r) : null)) : null;
   const adaOpsi = opsi !== null && (opsi.kandidat_simulasi.length > 0 || opsi.acuan_vendor_nyata.length > 0 || modeNyata);
-  const pilihSendiri = menulis && adaOpsi;
-  const memilih = pilihSendiri && sibuk !== "agen" && !galatAgen;
+  const { pilihSendiri, tampil: memilih, ditolak } = keadaanPilihVendor({ menulis, adaOpsi, sibuk, galatAgen, agenTerputus });
+  const [isianVendor, setIsianVendor] = useState<{ kunci: string; isi: IsianVendor } | null>(null);
   useAgenOtomatis((menulis && !memuatOpsi && !pilihSendiri) || memeriksa);
   usePantau(pilihSendiri && galatAgen !== null && agenTerputus);
   // Mode Nyata sudah dipantau oleh PerluRencana
@@ -69,7 +73,7 @@ function Muatan() {
 
   const putaran = draf?.putaran ?? pesan?.putaran ?? 1;
   const siapDraf = draf !== undefined && !menulis;
-  const selesai = boleh && !menulis && !siapDraf && !menunggu && !memeriksa;
+  const selesai = sudahSampai(r, "MENUNGGU_KUNCI") && !siapDraf;
   const tahap = menulis ? 0 : siapDraf ? (sibuk === "kirim" || setujuBerdua(r, "pesan_vendor", ditujuPesan(draf)) ? 2 : 1) : menunggu ? 2 : memeriksa ? 3 : 4;
 
   // gulir ke giliran terbaru hanya bila percakapan bertambah, bukan saat halaman dibuka
@@ -85,10 +89,11 @@ function Muatan() {
 
   let judul = "Baca dulu, baru kirim";
   if (memilih) judul = "Pilih opsi vendor";
+  else if (kedaluwarsa) judul = "Pesannya perlu ditulis ulang";
   else if (menunggu) judul = "Menunggu balasan vendor";
   else if (memeriksa || selesai) judul = "Vendor sudah membalas";
 
-  const saluran = pesan?.saluran ?? "simulasi";
+  const saluran = pesan?.saluran ?? (modeNyata ? "portal_vendor" : "simulasi");
   const lewatEmail = saluran === "email_resend";
   const waktuKirim = pesan?.dikirim_pada;
   // kabar dari pengiriman barusan, atau dari data tersimpan bila halaman dimuat ulang atau dibuka di perangkat pasangan
@@ -110,13 +115,22 @@ function Muatan() {
       />
       <IsiHalaman>
         {boleh ? null : <BelumBoleh />}
-        {boleh || thread.length ? (
+        {kedaluwarsa ? <PesanKedaluwarsa /> : null}
+        {(boleh && !kedaluwarsa) || thread.length ? (
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-5">
             <Kartu className="min-w-0 lg:flex-1">
               <DaftarPercakapan acuan={daftar} baris={thread} cek={{ memeriksa: memeriksa && !galatAgen, skor: selesai && !data.banding ? skorTransparansi : null }} emailGagal={belumSampai}>
                 {(menulis || siapDraf) && putaran !== thread.at(-1)?.putaran ? <BatasPutaran putaran={putaran} /> : null}
-                {memilih && opsi ? <PilihOpsiVendor key={kunciOpsi} opsi={opsi} /> : null}
-                {(menulis && !memilih && !galatAgen) || sibuk === "nego" ? (
+                {memilih && opsi ? (
+                  <PilihOpsiVendor
+                    key={kunciOpsi}
+                    opsi={opsi}
+                    awal={isianVendor?.kunci === kunciOpsi ? isianVendor.isi : undefined}
+                    galat={ditolak}
+                    onKirim={(isi) => setIsianVendor({ kunci: kunciOpsi, isi })}
+                  />
+                ) : null}
+                {(menulis && !memilih && (!galatAgen || memuatOpsi)) || sibuk === "nego" ? (
                   <Menunggu dari="kami" nama="Agen Sejalan">
                     {sibuk === "nego" ? "Agen menulis tawaran berikutnya" : memuatOpsi ? `Mencari opsi vendor di ${r.kota_kab}` : kalimat}
                   </Menunggu>
@@ -135,27 +149,59 @@ function Muatan() {
               {gagalEmail ? (
                 <p role="alert" className="flex gap-3 rounded-kontrol bg-buruk-pucat p-3.5">
                   <TriangleAlert className="mt-0.5 size-5 shrink-0 text-buruk" aria-hidden />
-                  Email belum sampai ke vendor karena server gagal mengirimnya. Buat kode portal vendor di halaman ini, lalu kirim tautannya ke vendor sendiri.
+                  <span>
+                    Email belum sampai ke vendor karena server gagal mengirimnya. Hubungi vendornya langsung, lalu tempel balasannya di{" "}
+                    <Link href="/penawaran?bandingkan" className="font-semibold text-aksen-teks underline underline-offset-2">
+                      Bandingkan vendor
+                    </Link>
+                    .
+                  </span>
                 </p>
               ) : null}
             </Kartu>
 
-            {boleh ? (
+            {boleh && !kedaluwarsa ? (
               <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:w-[360px] lg:shrink-0 lg:gap-5">
-                {galatAgen && (menulis || memeriksa) ? <AgenGagal /> : <KartuTahap putaran={putaran} tahap={tahap} />}
+                {galatAgen && (memeriksa || (menulis && !memilih && !memuatOpsi)) ? (
+                  <AgenGagal>
+                    {pilihSendiri ? (
+                      <Tombol jenis="garis" disabled={sibuk !== null} onClick={ubahPilihanVendor}>
+                        Ubah pilihan vendor
+                      </Tombol>
+                    ) : null}
+                  </AgenGagal>
+                ) : (
+                  <KartuTahap putaran={putaran} tahap={tahap} />
+                )}
                 {selesai ? <KartuLanjut pesan={pesan} penawaranId={balasan?.penawaran?.id} /> : null}
                 {menunggu ? (
                   <Tombol jenis="garis" penuh disabled={sibuk !== null} onClick={() => void segarkan()}>
                     {sibuk === "segarkan" ? "Mengecek..." : "Cek balasan sekarang"}
                   </Tombol>
                 ) : null}
-                {menunggu || (infoPortal && saluran === "portal_vendor") ? <KartuPortal pernahDibuat={saluran === "portal_vendor"} /> : null}
+                {/* ruang portal hanya memuat pesan yang dikirim lewat portal, dan ditutup begitu rencana terkunci */}
+                {saluran === "portal_vendor" && (menunggu || infoPortal) && r.status !== "TERKUNCI" ? <KartuPortal /> : null}
               </div>
             ) : null}
           </div>
         ) : null}
       </IsiHalaman>
     </>
+  );
+}
+
+function PesanKedaluwarsa() {
+  const { sibuk, hitungUlang } = useDataRencana();
+  return (
+    <Kartu className="items-start">
+      <div>
+        <h2 className="t-h2">Rencana berubah setelah pesan ini ditulis</h2>
+        <p className="text-teks-redup">Pesan yang lama belum terkirim dan tidak dipakai lagi. Pilih vendornya lagi, supaya pesan barunya memakai angka terbaru.</p>
+      </div>
+      <Tombol disabled={sibuk !== null} onClick={() => void hitungUlang()}>
+        {sibuk === "hitung" ? "Menyiapkan..." : "Pilih vendor lagi"}
+      </Tombol>
+    </Kartu>
   );
 }
 

@@ -7,6 +7,8 @@ import { isianDari, kolomBentrok, sasaranSaran, saranTawar, type UbahanIsian } f
 import { GalatApi, KODE_TERPUTUS, buatKlienLangsung, type BuatRencanaBaru, type FilterKatalog, type FilterOpsiVendor, type Klien, type Masukan } from "./klien";
 import { klienTanpaNama } from "./nama-peran";
 import { KUNCI_RENCANA_AKTIF, PEMBUKA_TAMU_BARU, ambilDenganAwal, ambilIsi, buka, sasaranAwal, simpanSasaran, type Sasaran } from "./pembuka";
+import { vendorIdDraf } from "./pesan-vendor";
+import { selaraskanVersi } from "./selaras";
 import { keluarSesi, sesiBaruSajaBerganti, sesiTamu, siapkanPustakaLogin, tamuBaru, tokenTersimpan } from "./sesi";
 import { bacaTempelan, kunciTempelan, simpanTempelan, tambahTempelan } from "./tempelan";
 import type {
@@ -128,6 +130,12 @@ type NilaiRencana = {
   ambilRingkasanKeluarga: () => Promise<RingkasanKeluarga | null>;
   /** Tanpa `opsi`, permintaan terakhir diulang. Draf yang belum dikirim ditarik dulu bila `opsi` disebut. */
   jalankanAgen: (opsi?: number | OpsiJalankanAgen) => Promise<boolean>;
+  /** Lupakan permintaan agen yang gagal, supaya pilihan vendornya bisa diganti. */
+  ubahPilihanVendor: () => void;
+  /** Tarik draf yang belum dikirim, lalu buka lagi pilihan vendornya. */
+  pilihVendorLain: (pesan: PesanVendor) => Promise<boolean>;
+  /** Hitung skenario untuk versi ini dan tarik draf pesan versi lama. Dipakai halaman yang isinya belum ada. */
+  hitungUlang: () => Promise<boolean>;
   tanyaJawab: TanyaJawab | null;
   tanyaKopilot: (pertanyaan: string, nada?: NadaNegosiasi) => Promise<void>;
   /** Berhenti menunggu jawaban agen. */
@@ -290,7 +298,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
     const ambilHitungan = async (r: Rencana): Promise<Hitungan> => {
       const lengkap = isianLengkap(r);
       const [komparasi, komparasiSkema, subsidi, vendor] = await Promise.all([
-        lengkap ? klien.komparasi(idTujuan) : null,
+        lengkap ? klien.komparasi(idTujuan, r.rencana_kpr?.uang_muka_bp) : null,
         lengkap && ALAMAT_API ? klien.komparasiSkemaRumah(idTujuan).catch(() => null) : null,
         lengkap ? klien.subsidi(r) : null,
         klien.vendor(r.kota_kab),
@@ -589,6 +597,24 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
           return null;
         }
       },
+      ubahPilihanVendor: () => {
+        opsiAgenTerakhir.current = undefined;
+        setGalatAgen(null);
+        setAgenTerputus(false);
+      },
+      pilihVendorLain: (pesan) =>
+        kerjakan("vendor_lain", async (klien, d) => {
+          await suara(klien, d.rencana, "pesan_vendor", ditujuPesan(pesan), "ubah");
+          opsiAgenTerakhir.current = undefined;
+          setCatatanVendor(null);
+          setGalatAgen(null);
+          setKabar("Pesan ditarik. Pilih vendor yang mau ditanyai.");
+        }),
+      hitungUlang: () =>
+        kerjakan("hitung", async (klien, d) => {
+          await selaraskanVersi(klien, d.rencana.id, terkini.current.peran);
+          setKabar("Rencana sudah memakai angka terbaru.");
+        }),
       jalankanAgen: (opsi) => {
         if (opsi !== undefined) opsiAgenTerakhir.current = opsi;
         setCatatanVendor(null);
@@ -614,8 +640,11 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
             if (ALAMAT_API && d.rencana.status === "DRAF") await klien.hitungSkenario(d.rencana.id).catch(() => undefined);
           },
           (pesan, e) => {
+            const terputus = e instanceof GalatApi && e.kode === KODE_TERPUTUS;
+            // pilihan yang ditolak server tidak boleh ikut terkirim lagi di permintaan berikutnya
+            if (!terputus) opsiAgenTerakhir.current = undefined;
             setGalatAgen(pesan);
-            setAgenTerputus(e instanceof GalatApi && e.kode === KODE_TERPUTUS);
+            setAgenTerputus(terputus);
           },
         );
       },
@@ -674,10 +703,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
             return;
           }
           await klien.jalankanMutasiMentah("PUT", `/api/rencana/${id}/${bagian}`, aksi.payload);
-          const r = await klien.rencana(id, null);
-          if (["DRAF", "MENUNGGU_BATAS", "MENYUSUN_PESAN", "MENUNGGU_IZIN_KIRIM"].includes(r.status)) {
-            await klien.hitungSkenario(id).catch(() => undefined);
-          }
+          await selaraskanVersi(klien, id, terkini.current.peran);
           setKabar("Saran sudah diterapkan. Angka rencana diperbarui.");
         }),
       simpan: (p) =>
@@ -705,14 +731,9 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
             gagal = e;
           }
           setGalatAgen(null);
+          opsiAgenTerakhir.current = undefined;
           // versi naik: langkah yang sudah lewat diulang memakai angka baru
-          const r = await klien.rencana(id, null);
-          if (r.status === "MENUNGGU_KUNCI") await suara(klien, r, "rencana_akhir", null, "ubah");
-          if (r.status === "MENUNGGU_IZIN_KIRIM") {
-            const draf = r.pesan_vendor.filter((x) => x.arah !== "masuk" && x.status === "draf").at(-1);
-            await suara(klien, r, "pesan_vendor", draf ? ditujuPesan(draf) : null, "ubah");
-          }
-          if (["MENUNGGU_BATAS", "MENYUSUN_PESAN", "MENUNGGU_IZIN_KIRIM"].includes(r.status)) await klien.hitungSkenario(id);
+          await selaraskanVersi(klien, id, terkini.current.peran);
           if (gagal) throw gagal;
         }),
       setujui: (objek, objekId = null) =>
@@ -731,7 +752,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
           const h = await kirim(klien, pesanId);
           const lewatPortal = r.pesan_vendor.find((x) => x.id === pesanId)?.saluran === "portal_vendor";
           if (!lewatPortal || (infoPortal && !h?.perlu_kode_portal_baru)) return;
-          // pesannya sudah terkirim. Bila kodenya gagal dibuat, tombol "Buat kode portal" masih ada
+          // pesannya sudah terkirim. Bila kodenya gagal dibuat, tombol "Ganti kode portal" masih ada
           setInfoPortal(await klien.buatKodePortalVendor(r.id).catch(() => null));
         }),
       kirimKelompok: (kelompokId) => kerjakan("kirim", (klien, d) => klien.kirimKelompok(d.rencana.id, kelompokId)),
@@ -754,10 +775,10 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
         return beres ? batal : null;
       },
       gantiPesan: (draf) =>
-        kerjakan("pesan", async (klien, { rencana: r }) => {
+        kerjakan("pesan", async (klien, { rencana: r, vendor }) => {
           const p = pesanAktif(r);
           await klien.buatPesan(r.id, {
-            vendor_id: p?.vendor_id ?? undefined,
+            vendor_id: vendorIdDraf(p, draf, vendor),
             ...draf,
             jumlah_tamu: p?.jumlah_tamu ?? r.target_tamu,
           });

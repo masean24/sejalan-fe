@@ -49,7 +49,7 @@ Proyek ini dibuat untuk **Tech League 2026**, cabang Software Development, GDGoC
 | **Skenario pesta** | Membandingkan tiga ukuran pesta: biayanya, sisa dana, dan waktu dana awal rumah siap |
 | **Pembongkar biaya** | Menemukan biaya di luar brosur dan menunjuk kalimat asalnya di balasan vendor |
 | **Perbandingan vendor** | Mengurutkan beberapa vendor dari total sebenarnya, cukup dengan menempel chatnya |
-| **Rencana rumah** | Membandingkan cicilan sebelum dan sesudah masa promo, serta memeriksa syarat awal KPR subsidi |
+| **Rencana rumah** | Membandingkan cicilan sebelum dan sesudah masa promo, memeriksa syarat awal KPR subsidi, dan mencari promo KPR terbaru di web beserta sumbernya |
 | **Persetujuan berdua** | Batas pesta, pesan ke vendor, dan rencana akhir menunggu persetujuan kedua calon |
 | **Agen AI yang terbuka** | Menampilkan langkah agen, dan meminta konfirmasi sebelum sarannya mengubah rencana |
 | **Mode Nyata** | Tiap calon memakai perangkatnya sendiri. Keluarga dan vendor ikut lewat tautan, tanpa akun |

@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { CONTOH_CHAT } from "@/data/contoh-chat";
 import { useDataRencana } from "@/data/rencana";
 import type { Biaya, HasilManual, Kategori } from "@/data/tipe";
-import { LABEL_RISIKO, bandingkanVendor, biayaTambahan, paketTerbaca, pecahBalasan, type Perbandingan, type VendorBanding } from "@/data/turunan";
+import { LABEL_RISIKO, bandingkanVendor, biayaTambahan, namaBiaya, paketTerbaca, pecahBalasan, type Perbandingan, type VendorBanding } from "@/data/turunan";
 import { Ilustrasi } from "@/komponen/beranda/bagian";
 import { AgenKecil } from "@/komponen/kerangka/AgenBerjalan";
 import { IsianPilihan, IsianTeks } from "@/komponen/ui/Isian";
@@ -35,16 +35,24 @@ export function KalimatBalasan({ isi, biaya }: { isi: string; biaya: Biaya[] }) 
     <ul className="flex flex-col gap-2.5">
       {pecahBalasan(isi, biaya).map((k, i) => {
         // biaya bernilai nol berarti sudah termasuk, jadi tidak perlu ditandai
-        const b = k.biaya && k.biaya.nilai !== 0 && (tambahan.has(k.biaya) || k.biaya.perlu_ditanyakan) ? k.biaya : undefined;
+        const tanda = k.biaya.filter((b) => b.nilai !== 0 && (tambahan.has(b) || b.perlu_ditanyakan));
+        const banyak = tanda.length > 1;
         return (
-          <li key={i} className={`flex items-center gap-3 rounded-kontrol px-4 py-3.5 ${!b ? "bg-permukaan-2" : b.nilai === null ? "bg-merek-pucat" : "bg-aksen-pucat"}`}>
-            <span className="min-w-0 flex-1 wrap-break-word">{k.teks}</span>
-            {b ? (
-              b.nilai === null ? (
-                <span className="font-bold text-merek">Tanyakan</span>
-              ) : (
-                <span className="font-bold whitespace-nowrap text-aksen-teks">+ {rupiahSingkat(b.nilai)}</span>
-              )
+          <li
+            key={i}
+            className={`flex items-center gap-x-3 gap-y-2 rounded-kontrol px-4 py-3.5 ${banyak ? "flex-wrap" : ""} ${!tanda.length ? "bg-permukaan-2" : tanda.some((b) => b.nilai !== null) ? "bg-aksen-pucat" : "bg-merek-pucat"}`}
+          >
+            <span className={`flex-1 wrap-break-word ${banyak ? "min-w-[min(100%,13rem)]" : "min-w-0"}`}>{k.teks}</span>
+            {tanda.length ? (
+              <span className="ml-auto flex flex-col items-end text-right">
+                {tanda.map((b) => (
+                  <span key={b.id} className={`font-bold ${b.nilai === null ? "text-merek" : "text-aksen-teks"}`}>
+                    {/* satu kalimat bisa memuat beberapa biaya, jadi masing-masing disebut namanya */}
+                    {banyak ? <span className="t-kecil font-normal">{namaBiaya(b.jenis)}: </span> : null}
+                    <span className="whitespace-nowrap">{b.nilai === null ? "Tanyakan" : `+ ${rupiahSingkat(b.nilai)}`}</span>
+                  </span>
+                ))}
+              </span>
             ) : null}
           </li>
         );
@@ -65,6 +73,7 @@ export function BandingkanVendor() {
   const atas = useRef<HTMLDivElement>(null);
   const rincian = useRef<HTMLDivElement>(null);
 
+  const terkunci = data.rencana.status === "TERKUNCI";
   const jalan = sibuk === "manual" || contohKe !== null;
   const kurang = nama.trim().length < 2 || teks.trim().length < 10;
   const hasil = bandingan.find((h) => h.penawaran.id === dipilih) ?? bandingan.at(-1);
@@ -117,33 +126,37 @@ export function BandingkanVendor() {
             }}
           />
         ))}
-        {kelompok.length ? null : <Ajakan ke={contohKe} mati={sibuk !== null || contohKe !== null} onCoba={() => void cobaContoh()} />}
+        {kelompok.length || terkunci ? null : <Ajakan ke={contohKe} mati={sibuk !== null || contohKe !== null} onCoba={() => void cobaContoh()} />}
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:gap-5">
-        <Kartu judul={bandingan.length ? "Tambah vendor lain" : "Chat dari vendor"} className="self-start lg:w-1/2 lg:shrink-0">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <IsianTeks label="Nama vendor" maks={100} nilai={nama} onUbah={setNama} disabled={jalan} />
-            <IsianPilihan label="Jenis" pilihan={KATEGORI} nilai={kategori} onUbah={setKategori} disabled={jalan} />
-          </div>
-          <IsianTeks
-            label="Isi chat"
-            baris={8}
-            maks={6000}
-            nilai={teks}
-            onUbah={setTeks}
-            disabled={jalan}
-            contoh="Contoh: Paket Rp150.000/pax, belum termasuk pajak 11%. Genset Rp3.000.000."
-          />
-          <Tombol penuh disabled={kurang || sibuk !== null || jalan} onClick={() => void bedah()}>
-            {jalan ? "Agen membaca..." : "Bongkar biayanya"}
-          </Tombol>
-          <p className="t-kecil text-teks-redup">
-            {kurang && !jalan ? "Isi nama vendor dan chatnya dulu. " : ""}Hapus nomor telepon dan data pribadi sebelum menempel. Teks dibaca layanan AI.
-          </p>
-        </Kartu>
+        {terkunci ? (
+          <RencanaTerkunci />
+        ) : (
+          <Kartu judul={bandingan.length ? "Tambah vendor lain" : "Chat dari vendor"} className="self-start lg:w-1/2 lg:shrink-0">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <IsianTeks label="Nama vendor" maks={100} nilai={nama} onUbah={setNama} disabled={jalan} />
+              <IsianPilihan label="Jenis" pilihan={KATEGORI} nilai={kategori} onUbah={setKategori} disabled={jalan} />
+            </div>
+            <IsianTeks
+              label="Isi chat"
+              baris={8}
+              maks={6000}
+              nilai={teks}
+              onUbah={setTeks}
+              disabled={jalan}
+              contoh="Contoh: Paket Rp150.000/pax, belum termasuk pajak 11%. Genset Rp3.000.000."
+            />
+            <Tombol penuh disabled={kurang || sibuk !== null || jalan} onClick={() => void bedah()}>
+              {jalan ? "Agen membaca..." : "Bongkar biayanya"}
+            </Tombol>
+            <p className="t-kecil text-teks-redup">
+              {kurang && !jalan ? "Isi nama vendor dan chatnya dulu. " : ""}Hapus nomor telepon dan data pribadi sebelum menempel. Teks dibaca layanan AI.
+            </p>
+          </Kartu>
+        )}
 
-        <div ref={rincian} className="flex flex-1 scroll-mt-28 flex-col">
+        <div ref={rincian} className={terkunci && !hasil ? "hidden" : "flex flex-1 scroll-mt-28 flex-col"}>
           <Kartu judul={hasil && !jalan ? hasil.penawaran.vendor_nama : "Temuan agen"} tunda={0.08} className="flex-1">
             <div aria-live="polite" className="flex flex-col gap-4">
               {jalan ? (
@@ -169,6 +182,22 @@ export function BandingkanVendor() {
         </p>
       ) : null}
     </>
+  );
+}
+
+/** Server menolak chat baru untuk rencana yang sudah disepakati, karena dampaknya dihitung dari angka rencana itu. */
+function RencanaTerkunci() {
+  const { sibuk, bukaVersiBaru } = useDataRencana();
+  return (
+    <Kartu className="items-start self-start lg:w-1/2 lg:shrink-0">
+      <div>
+        <h2 className="t-h2">Rencana kalian sudah terkunci</h2>
+        <p className="text-teks-redup">Buat versi baru dulu untuk membongkar chat vendor lain. Setelah itu rencananya perlu kalian setujui lagi.</p>
+      </div>
+      <Tombol jenis="garis" disabled={sibuk !== null} onClick={() => void bukaVersiBaru()}>
+        {sibuk === "versi" ? "Membuka..." : "Buat versi baru"}
+      </Tombol>
+    </Kartu>
   );
 }
 

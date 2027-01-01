@@ -7,6 +7,7 @@ import type {
   HasilKirim,
   HasilKopilot,
   HasilManual,
+  HasilReferensi,
   InfoPortalVendor,
   JenisHunian,
   Kategori,
@@ -31,6 +32,7 @@ import type {
   RuangPortalVendor,
   SaluranPesan,
   TautanKeluarga,
+  TopikReferensi,
   UndanganPasangan,
   Vendor,
 } from "./tipe";
@@ -69,6 +71,8 @@ export type FilterKatalog = {
 export type FilterOpsiVendor = {
   kategori?: Kategori;
   jumlah_tamu?: number;
+  /** Kota yang sedang dipilih di formulir, walau belum disimpan. Kosong berarti kota rencana. */
+  kota_kab?: string;
 };
 
 /** Validasi dan susun body untuk POST /agen/jalankan dan /agen/stream agar kompatibel dengan kontrak v2.4.0. */
@@ -123,9 +127,12 @@ export interface Klien {
   simpanKpr(id: string, isi: RencanaKpr): Promise<unknown>;
   simpanMasukan(id: string, isi: Masukan): Promise<unknown>;
   hitungSkenario(id: string): Promise<unknown>;
-  komparasi(id: string): Promise<Komparasi>;
+  /** `uangMukaBp` ikut dibandingkan bila berbeda dari 10, 15, dan 20%. */
+  komparasi(id: string, uangMukaBp?: number): Promise<Komparasi>;
   komparasiSkemaRumah(id: string): Promise<KomparasiSkemaRumah>;
   katalogRumah(filter?: FilterKatalog): Promise<HasilKatalogRumah>;
+  /** Pencarian harga pasar di web. Alamatnya publik, jadi kuerinya tidak boleh memuat angka atau nama pasangan. */
+  cariReferensi(kueri: string, topik: TopikReferensi, wilayah?: string): Promise<HasilReferensi>;
   rumahTerdekat(id: string): Promise<HasilRumahTerdekat>;
   opsiVendor(id: string, filter?: FilterOpsiVendor): Promise<OpsiVendor>;
   ringkasanKeluarga(id: string): Promise<RingkasanKeluarga>;
@@ -183,6 +190,15 @@ export interface Klien {
 const PANGKAL = "/api-sejalan";
 const BATAS_WAKTU_MS = 90_000;
 
+/** Lama menunggu dari header `Retry-After`, ditulis menggantikan "sebentar" di kalimat backend. */
+export function pesanTunggu(pesan: string, retryAfter: string | null): string {
+  const detik = /^\d+$/.test(retryAfter ?? "") ? Number(retryAfter) : 0;
+  if (!detik) return pesan;
+  const lama = detik < 60 ? `${detik} detik` : `${Math.ceil(detik / 60)} menit`;
+  const ganti = pesan.replace(/tunggu (?:sebentar|beberapa menit)/i, (t) => `${t.slice(0, 6)} ${lama}`);
+  return ganti === pesan ? `${pesan} Coba lagi dalam ${lama}.` : ganti;
+}
+
 /** Permintaan ke agen sudah berangkat tetapi jawabannya tidak lengkap. Agen bisa jadi tetap selesai di server. */
 export const KODE_TERPUTUS = "SAMBUNGAN_TERPUTUS";
 const terputus = () => new GalatApi(KODE_TERPUTUS, "Sambungan terputus saat agen bekerja.");
@@ -239,7 +255,7 @@ async function bacaStreamSse<T>(res: Response, onAcara?: (a: AcaraStreamAgen) =>
       throw new GalatApi(
         String(data.kode ?? "KESALAHAN_SERVER"),
         String(data.pesan ?? "Agen mengalami kendala saat memproses."),
-        500,
+        typeof data.status === "number" ? data.status : 500,
       );
     }
     if (event === "selesai") {
@@ -263,7 +279,13 @@ async function bacaStreamSse<T>(res: Response, onAcara?: (a: AcaraStreamAgen) =>
   return hasilAkhir;
 }
 
+/** Uang muka yang selalu dibandingkan. */
+const DP_BAKU_BP = [1000, 1500, 2000];
+
 export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fetch(...a)): Klien {
+  const galatDari = (res: Response, j: { kode?: string; pesan?: string } | null, bawaan: string) =>
+    new GalatApi(j?.kode ?? "KESALAHAN_SERVER", res.status === 429 ? pesanTunggu(j?.pesan ?? "Terlalu banyak permintaan.", res.headers.get("retry-after")) : (j?.pesan ?? bawaan), res.status);
+
   async function panggil<T>(
     metode: string,
     jalur: string,
@@ -292,7 +314,7 @@ export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fe
     // sesi kedaluwarsa: masuk ulang sekali, lalu ulangi permintaan yang sama
     if (!publik && res.status === 401 && ulang) return panggil(metode, jalur, isi, kepala, false, false);
     const j = (await res.json().catch(() => null)) as { ok?: boolean; data?: T; kode?: string; pesan?: string } | null;
-    if (!j?.ok) throw new GalatApi(j?.kode ?? "KESALAHAN_SERVER", j?.pesan ?? "Server sedang bermasalah. Coba lagi beberapa saat.", res.status);
+    if (!j?.ok) throw galatDari(res, j, "Server sedang bermasalah. Coba lagi beberapa saat.");
     return j.data as T;
   }
 
@@ -326,7 +348,7 @@ export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fe
     if (!res.ok || !tipe.includes("text/event-stream")) {
       const j = (await res.json().catch(() => null)) as { ok?: boolean; data?: T; kode?: string; pesan?: string } | null;
       if (j?.ok) return j.data as T;
-      if (j) throw new GalatApi(j.kode ?? "KESALAHAN_SERVER", j.pesan ?? "Agen sedang bermasalah.", res.status);
+      if (j || res.status === 429) throw galatDari(res, j, "Agen sedang bermasalah.");
       // alamat stream tidak dikenal berarti agen pasti belum berjalan, jadi aman memakai jalur biasa
       if (res.status === 404 || res.status === 405) return panggil<T>("POST", fallbackJalur, isi);
       throw terputus();
@@ -360,7 +382,11 @@ export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fe
     simpanKpr: (id, isi) => panggil("PUT", r(id, "/kpr"), isi),
     simpanMasukan: (id, isi) => panggil("PUT", r(id, "/masukan"), isi),
     hitungSkenario: (id) => panggil("POST", r(id, "/skenario"), {}),
-    komparasi: (id) => panggil("GET", r(id, "/komparasi-dp")),
+    komparasi: (id, uangMukaBp) => {
+      const tambahan = uangMukaBp !== undefined && !DP_BAKU_BP.includes(uangMukaBp);
+      const q = new URLSearchParams(tambahan ? { daftar_dp_bp: [...DP_BAKU_BP, uangMukaBp].sort((a, b) => a - b).join() } : {});
+      return panggil("GET", r(id, `/komparasi-dp${tambahan ? `?${q}` : ""}`));
+    },
     komparasiSkemaRumah: (id) => panggil("GET", r(id, "/komparasi-skema-rumah")),
     katalogRumah: (filter) => {
       const q = new URLSearchParams();
@@ -371,11 +397,14 @@ export function buatKlienLangsung(sesi: Sesi, ambil: typeof fetch = (...a) => fe
       const qs = q.toString();
       return panggil("GET", `/rumah/katalog${qs ? `?${qs}` : ""}`, undefined, {}, true, true);
     },
+    cariReferensi: (kueri, topik, wilayah) =>
+      panggil("GET", `/referensi/cari?${new URLSearchParams({ kueri, topik, ...(wilayah ? { wilayah } : {}) })}`, undefined, {}, true, true),
     rumahTerdekat: (id) => panggil("GET", r(id, "/rumah-terdekat")),
     opsiVendor: (id, filter) => {
       const q = new URLSearchParams();
       if (filter?.kategori) q.set("kategori", filter.kategori);
       if (filter?.jumlah_tamu !== undefined) q.set("jumlah_tamu", String(filter.jumlah_tamu));
+      if (filter?.kota_kab) q.set("kota_kab", filter.kota_kab);
       const qs = q.toString();
       return panggil("GET", r(id, `/opsi-vendor${qs ? `?${qs}` : ""}`));
     },

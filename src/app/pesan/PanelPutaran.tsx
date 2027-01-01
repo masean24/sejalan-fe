@@ -78,8 +78,8 @@ export function KartuLanjut({ pesan, penawaranId }: { pesan?: PesanVendor; penaw
   );
 }
 
-/** Ruang untuk membalas sebagai vendor dari tab atau HP lain. */
-export function KartuPortal({ pernahDibuat }: { pernahDibuat: boolean }) {
+/** Ruang untuk membalas sebagai vendor dari tab atau HP lain. Kodenya dibuat saat pesan dikirim. */
+export function KartuPortal() {
   const { modeNyata, sibuk, infoPortal, buatKodePortalVendor } = useDataRencana();
   const [yakin, setYakin] = useState(false);
   return (
@@ -107,24 +107,20 @@ export function KartuPortal({ pernahDibuat }: { pernahDibuat: boolean }) {
       ) : (
         <>
           <p className="t-kecil rounded-kontrol bg-merek-pucat p-3.5">
-            {pernahDibuat
-              ? "Kode sudah pernah dibuat, tetapi demi keamanan tidak bisa ditampilkan lagi. Tautan yang sudah dikirim ke vendor berlaku 30 hari sejak dibuat, atau sampai kalian membuat kode baru."
-              : "Kalau kalian pernah membuat kode untuk rencana ini, kode lama tidak berlaku lagi."}
+            Kode sudah pernah dibuat, tetapi demi keamanan tidak bisa ditampilkan lagi. Tautan yang sudah dikirim ke vendor berlaku 30 hari sejak dibuat, atau sampai kalian membuat kode baru.
           </p>
-          {pernahDibuat && !yakin ? (
+          {!yakin ? (
             <Tombol jenis="garis" penuh disabled={sibuk !== null} onClick={() => setYakin(true)}>
               Ganti kode portal
             </Tombol>
           ) : (
             <div className="flex flex-wrap gap-3">
-              <Tombol jenis={pernahDibuat ? "merek" : "garis"} penuh disabled={sibuk !== null} onClick={async () => (await buatKodePortalVendor()) && setYakin(false)}>
-                {sibuk === "portal_vendor" ? "Membuat kode..." : pernahDibuat ? "Ya, matikan tautan lama" : "Buat kode portal"}
+              <Tombol jenis="merek" penuh disabled={sibuk !== null} onClick={async () => (await buatKodePortalVendor()) && setYakin(false)}>
+                {sibuk === "portal_vendor" ? "Membuat kode..." : "Ya, matikan tautan lama"}
               </Tombol>
-              {pernahDibuat ? (
-                <Tombol jenis="garis" penuh disabled={sibuk !== null} onClick={() => setYakin(false)}>
-                  Batal
-                </Tombol>
-              ) : null}
+              <Tombol jenis="garis" penuh disabled={sibuk !== null} onClick={() => setYakin(false)}>
+                Batal
+              </Tombol>
             </div>
           )}
         </>

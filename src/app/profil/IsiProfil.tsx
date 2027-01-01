@@ -25,6 +25,9 @@ import { PerkiraanGedungPanel } from "./PerkiraanGedungPanel";
 /** Isian di bawah "Atur lebih rinci". Sudah punya nilai awal, jadi tidak wajib dibuka. */
 const KOLOM_RINCI = ["tipe_rumah", "tenor_tahun", "tenor_bulan"];
 
+/** Kolom pesta yang langsung dipakai daftar harga gedung. Ubahan lain baru ikut dinilai setelah disimpan. */
+const KOLOM_PRATINJAU = ["kota_kab", "target_tamu", "biaya_gedung"];
+
 const JUDUL = "Kondisi kalian";
 const MAKS_RUPIAH = 100_000_000_000;
 const PILIHAN_WILAYAH = WILAYAH.map((w) => ({ nilai: w, label: w }));
@@ -116,6 +119,7 @@ function Formulir() {
   }
   const p = perubahan();
   const berubah = Boolean(p.pesta || p.profil || p.kpr || p.masukan);
+  const danaBelumDisimpan = Object.keys({ ...isianPesta.ubah, ...isianProfil.ubah, ...isianKpr.ubah }).some((k) => !KOLOM_PRATINJAU.includes(k));
   const kurang = dicoba && berubah && !mati ? periksaIsian({ pesta, profil, kpr, masukan: p.masukan }) : [];
 
   function bersihkan() {
@@ -224,7 +228,7 @@ function Formulir() {
               {isianPesta.ubah.biaya_gedung !== undefined ? (
                 <p className="t-kecil text-teks-redup">Mengubah sewa venue / gedung akan menaikkan versi rencana dan mengulang persetujuan.</p>
               ) : null}
-              <PerkiraanGedungPanel kota={pesta.kota_kab} tamu={pesta.target_tamu} mati={mati} onPakai={(n) => setPesta((s) => ({ ...s, biaya_gedung: n }))} />
+              <PerkiraanGedungPanel kota={pesta.kota_kab} tamu={pesta.target_tamu} danaBelumDisimpan={danaBelumDisimpan} mati={mati} onPakai={(n) => setPesta((s) => ({ ...s, biaya_gedung: n }))} />
             </Kartu>
             <Kartu judul="Rencana rumah">
               <p className="text-teks-redup">Dipakai untuk melihat dampak pesta ke rencana beli rumah (KPR, cash bertahap, atau tunai). Ini simulasi, bukan anjuran membeli rumah.</p>

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { buatKlienContoh } from "@/data/klien-contoh";
 import { KPR_KOSONG } from "@/data/katalog";
+import rekamanGedung from "@/data/rekaman-gedung.json";
 import rekaman from "@/data/rekaman.json";
 import type { KateringDibandingkan, Penawaran, PerbandinganKatering, PesanVendor, Rencana, RencanaKpr, Skenario, StatusRencana } from "@/data/tipe";
 
@@ -43,6 +44,10 @@ const GEDUNG_SIMULASI = {
   vendor_nama: "Aula Taman Teduh (Simulasi)",
   kategori: "gedung" as const,
 };
+/** Sewa di brosur gedung simulasi. Berbeda dari Rp25 juta di rencana contoh, jadi agen menyarankan memperbaruinya. */
+const SEWA_GEDUNG = rekamanGedung.penawaran.biaya[0].nilai;
+const penawaranGedung = rekamanGedung.penawaran as unknown as Penawaran;
+const PESAN_TERKUNCI = "Rencana sudah terkunci. Buka versi baru terlebih dahulu sebelum mengubah data.";
 const semua = new Map<string, Simpanan>();
 
 const tolak = (status: number, kode: string, pesan: string): Jawaban => ({ status, kode, pesan });
@@ -121,13 +126,19 @@ function pakaiKatering(s: Simpanan, nama: string | null) {
   s.penawaran = s.penawaran.map((p) => ({ ...p, dihitung: p.vendor_nama === (nama ?? KATERING[0].vendor_nama) }));
 }
 
-function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number) {
+/** Gedung acuan di kota lain, untuk menguji pratinjau sebelum lokasinya disimpan. */
+const GEDUNG_DEPOK = {
+  nama_item: "Gedung Contoh Depok", kategori: "gedung" as const, satuan: "per_acara", harga_min: 12_500_000, harga_maks: 12_500_000, perkiraan_total_min: 12_500_000, perkiraan_total_maks: 12_500_000,
+  masuk_kriteria: true, alasan_kriteria: "Estimasi masih dalam batas anggaran Rp120.000.000.", status: "terverifikasi", sumber_url: "https://contoh.test/depok", diambil_pada: "2026-12-24", catatan: "Acuan harga uji E2E.",
+};
+
+function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number, kota: string) {
   const r = s.rencana;
   const biayaGedung = r.biaya_gedung ?? 25_000_000;
-  if (r.kota_kab !== "Kab. Bogor") {
+  if (kota !== "Kab. Bogor") {
     return {
       rencana_id: r.id,
-      kota_kab: r.kota_kab,
+      kota_kab: kota,
       jumlah_tamu: jumlahTamu,
       mode_demo: r.mode_demo !== false,
       batas_anggaran_pesta: 120_000_000,
@@ -135,7 +146,7 @@ function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number
       biaya_gedung_rencana: biayaGedung,
       kebutuhan_lain_rencana: r.kebutuhan_lain,
       kandidat_simulasi: [],
-      acuan_vendor_nyata: [],
+      acuan_vendor_nyata: kota === "Kota Depok" && (!kategori || kategori === "gedung") ? [GEDUNG_DEPOK] : [],
       kombinasi_paket: [],
     };
   }
@@ -146,10 +157,10 @@ function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number
       kategori: "katering" as const,
       kota_kab: r.kota_kab,
       simulasi: true,
-      perkiraan_total_min: k.total,
-      perkiraan_total_maks: k.total,
-      masuk_kriteria: k.status === "pasti",
-      alasan_kriteria: k.status === "pasti" ? "Masih di dalam batas anggaran pesta." : "Ada biaya yang belum pasti.",
+      perkiraan_total_min: k.harga_paket,
+      perkiraan_total_maks: k.harga_paket,
+      masuk_kriteria: true,
+      alasan_kriteria: "Masih di dalam batas anggaran pesta.",
       bisa_ditanyai_bersama: r.mode_demo !== false,
     })),
     {
@@ -160,8 +171,8 @@ function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number
       simulasi: true,
       perkiraan_total_min: 18_000_000,
       perkiraan_total_maks: 35_000_000,
-      masuk_kriteria: true,
-      alasan_kriteria: "Sewa gedung masuk dalam anggaran pesta.",
+      masuk_kriteria: null,
+      alasan_kriteria: "Harga vendor ini baru diketahui setelah ia membalas.",
       bisa_ditanyai_bersama: false,
     },
   ];
@@ -206,7 +217,8 @@ function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number
     harga_per_tamu_rencana: r.harga_per_tamu,
     biaya_gedung_rencana: biayaGedung,
     kebutuhan_lain_rencana: r.kebutuhan_lain,
-    kandidat_simulasi: kategori ? kandidatSemua.filter((k) => k.kategori === kategori) : kandidatSemua,
+    // vendor simulasi tidak dikirim untuk rencana nyata
+    kandidat_simulasi: r.mode_demo === false ? [] : kategori ? kandidatSemua.filter((k) => k.kategori === kategori) : kandidatSemua,
     acuan_vendor_nyata: kategori ? acuanSemua.filter((a) => a.kategori === kategori) : acuanSemua,
     kombinasi_paket: [
       {
@@ -224,7 +236,8 @@ function opsiVendorMock(s: Simpanan, kategori: string | null, jumlahTamu: number
   };
 }
 
-function jalankanAgen(s: Simpanan, isi: Isi) {
+/** Hasilnya bagian tambahan di peristiwa `selesai`. */
+function jalankanAgen(s: Simpanan, isi: Isi): Isi {
   const r = s.rencana;
   const jumlahVendor = Number(isi.jumlah_vendor ?? 1);
   const vendorIds = Array.isArray(isi.vendor_ids) ? isi.vendor_ids.map(String) : undefined;
@@ -242,8 +255,9 @@ function jalankanAgen(s: Simpanan, isi: Isi) {
         r.pesan_vendor.push({ id: randomUUID(), vendor_id: null, jumlah_tamu: r.target_tamu, isi: isiPesan, versi_rencana: r.versi, status: "draf", arah: "keluar", putaran: 1, saluran: "simulasi", vendor_nama_bebas: k.vendor_nama, kelompok_id });
       }
     } else {
-      const satu = kateringDipilih[0]?.vendor_nama ?? (vendorIds.includes(GEDUNG_SIMULASI.id) ? GEDUNG_SIMULASI.vendor_nama : "Katering Melati");
-      r.pesan_vendor.push({ ...awal.pesan, id: randomUUID(), versi_rencana: r.versi, status: "draf", arah: "keluar", putaran: 1, saluran: "simulasi", vendor_nama_bebas: satu });
+      const gedung = vendorIds.includes(GEDUNG_SIMULASI.id);
+      const satu = gedung ? GEDUNG_SIMULASI.vendor_nama : (kateringDipilih[0]?.vendor_nama ?? "Katering Melati");
+      r.pesan_vendor.push({ ...awal.pesan, ...(gedung ? { vendor_id: GEDUNG_SIMULASI.id, isi: rekamanGedung.isi_pesan } : {}), id: randomUUID(), versi_rencana: r.versi, status: "draf", arah: "keluar", putaran: 1, saluran: "simulasi", vendor_nama_bebas: satu });
     }
     r.status = "MENUNGGU_IZIN_KIRIM";
   } else if (r.status === "MENYUSUN_PESAN" && vendorPilihan?.vendor_nama) {
@@ -277,10 +291,23 @@ function jalankanAgen(s: Simpanan, isi: Isi) {
     pakaiKatering(s, h.ada_perbandingan ? h.vendor_diusulkan : null);
     r.status = "MENUNGGU_KUNCI";
   } else if (r.status === "MEMERIKSA_BIAYA") {
-    s.penawaran = s.penawaran.map((p) => ({ ...p, biaya: awal.penawaran.biaya, dihitung: true }));
-    r.skenario = skenario(r, awal.skenarioAkhir);
+    const gedung = s.penawaran.at(-1)?.kategori === "gedung";
+    s.penawaran = s.penawaran.map((p) => ({ ...p, biaya: (gedung ? penawaranGedung : awal.penawaran).biaya, dihitung: true }));
+    r.skenario = skenario(r, gedung ? (rekamanGedung.skenario as unknown as Skenario[]) : awal.skenarioAkhir);
     r.status = "MENUNGGU_KUNCI";
+    if (!gedung || r.biaya_gedung === SEWA_GEDUNG) return {};
+    const { target_tamu, harga_per_tamu, kebutuhan_lain } = r;
+    return {
+      aksi_disarankan: [
+        {
+          id: "terapkan_biaya_gedung_penawaran", label: "Perbarui biaya gedung ke Rp28.000.000", jenis: "api_mutasi", method: "PUT", endpoint: `/api/rencana/${r.id}/pesta`,
+          deskripsi: `Penawaran ${GEDUNG_SIMULASI.vendor_nama} mencantumkan sewa venue/gedung Rp28.000.000 (rencana saat ini Rp25.000.000).`,
+          payload: { target_tamu, harga_per_tamu, biaya_gedung: SEWA_GEDUNG, kebutuhan_lain },
+        },
+      ],
+    };
   }
+  return {};
 }
 
 async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodePortal: string): Promise<Jawaban> {
@@ -308,6 +335,17 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
   }
   if (wilayah === "kpr") return { data: await rekamanKlien.subsidi(awal.rencana) };
   if (wilayah === "rumah") return { data: await rekamanKlien.katalogRumah() };
+  if (wilayah === "referensi") {
+    if (pengguna) return tolak(400, "DATA_TIDAK_VALID", "Pencarian publik tidak boleh membawa token pengguna.");
+    const topik = url.searchParams.get("topik");
+    return {
+      data: {
+        kueri: url.searchParams.get("kueri"), topik, mode_cadangan: false, diambil_pada: "2027-01-01",
+        ringkasan: "Ini bunga KPR per tahun dari situs resmi bank:\n- Bank Contoh (KPR Komersial): Bunga tetap 1 tahun mulai 2,81%.\n- Bank Uji (KPR Komersial): Bunga tetap 3 tahun 4,25%.\nAngka ini bisa berubah.",
+        sumber: [{ judul: "Bank Contoh", url: "https://bank.contoh.test/kpr", domain: "bank.contoh.test" }, { judul: "Tidak aman", url: "http://tidak-aman.test", domain: "tidak-aman.test" }],
+      },
+    };
+  }
 
   if (wilayah === "portal-vendor") {
     const kode = String(metode === "GET" ? kodePortal : isi.kode);
@@ -333,6 +371,11 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
     p.status = "terkirim";
     p.dikirim_pada = new Date().toISOString();
     s.rencana.status = "MENUNGGU_BALASAN";
+    if (p.vendor_id === GEDUNG_SIMULASI.id) {
+      // vendor simulasi membalas di permintaan yang sama
+      s.penawaran.push({ ...penawaranGedung, id: randomUUID(), pesan_id: id, biaya: [] });
+      s.rencana.status = "MEMERIKSA_BIAYA";
+    }
     return { data: { status: "terkirim" } };
   }
 
@@ -371,6 +414,8 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
     r.status = "MEMERIKSA_BIAYA";
     return { data: { status: "terkirim", kelompok_id: sisa[1] } };
   }
+  const mutasi = metode === "PUT" || /^POST (skenario|persetujuan|penawaran-manual|tautan-keluarga|pesan\/nego)$/.test(aksi);
+  if (r.status === "TERKUNCI" && mutasi) return tolak(409, "STATUS_TIDAK_SAH", PESAN_TERKUNCI);
   switch (aksi) {
     case "GET ":
       return { data: tampilan(s, pengguna, url.searchParams.get("sebagai")) };
@@ -409,8 +454,13 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
           s,
           url.searchParams.get("kategori"),
           Number(url.searchParams.get("jumlah_tamu") ?? r.target_tamu),
+          url.searchParams.get("kota_kab") ?? r.kota_kab,
         ),
       };
+    case "POST buka-versi-baru":
+      naikVersi(r);
+      r.status = "DRAF";
+      return { data: {} };
     case "GET ringkasan-keluarga":
       return { data: { ...(await rekamanKlien.ringkasanKeluarga(id)), biaya_gedung: r.biaya_gedung ?? 0, skenario: r.skenario, status: r.status } };
     case "GET penawaran":
@@ -420,6 +470,8 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
     case "POST persetujuan": {
       if (isi.versi !== r.versi) return tolak(409, "VERSI_BERUBAH", "Rencana sudah berubah. Muat ulang halaman.");
       if (isi.kelompok_id && isi.objek_id) return tolak(400, "DATA_TIDAK_VALID", "Pilih satu: objek_id atau kelompok_id.");
+      if (isi.objek === "pesan_vendor" && !isi.kelompok_id && !isi.objek_id) return tolak(400, "DATA_TIDAK_VALID", "Persetujuan pesan vendor harus menyebut pesan yang disetujui.");
+      if (isi.objek === "batas_pesta" && isi.keputusan === "setuju" && !r.skenario.length) return tolak(409, "STATUS_TIDAK_SAH", "Hitung pilihan pesta terlebih dahulu sebelum menyetujui.");
       const { kelompok_id, ...suara } = isi as Rencana["persetujuan"][number] & { kelompok_id?: string };
       if (suara.objek === "rencana_akhir" && suara.keputusan === "setuju" && terkirimBersama(r).length && !r.vendor_terpilih) return tolak(409, "STATUS_TIDAK_SAH", "Pilih vendor dulu.");
       const objekId = kelompok_id ? r.pesan_vendor.filter((p) => p.kelompok_id === kelompok_id && p.status === "draf").map((p) => p.id) : [suara.objek_id ?? null];
@@ -431,6 +483,7 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
         for (const p of r.pesan_vendor) if (objekId.includes(p.id) && p.status === "draf") p.status = "ditolak";
         if (r.status === "MENUNGGU_IZIN_KIRIM" && !r.pesan_vendor.some((p) => p.status === "draf")) r.status = "MENYUSUN_PESAN";
       }
+      if (suara.objek === "rencana_akhir" && suara.keputusan !== "setuju" && r.status === "MENUNGGU_KUNCI") r.status = "MEMERIKSA_BIAYA";
       if (r.status === "MENUNGGU_BATAS" && setujuBerdua(r, "batas_pesta", null)) r.status = "MENYUSUN_PESAN";
       return { data: {} };
     }
@@ -462,8 +515,7 @@ async function jawab(metode: string, url: URL, isi: Isi, pengguna: string, kodeP
       return { data: { rencana_id: id, kode_portal: s.portal, jalur_portal: `/portal-vendor?kode=${s.portal}` } };
     case "POST agen/stream":
       await jeda(300);
-      jalankanAgen(s, isi);
-      return { acara: [["selesai", { mode_cadangan: true }]] };
+      return { acara: [["selesai", { ...jalankanAgen(s, isi), versi: r.versi, mode_cadangan: true }]] };
     case "POST agen/tanya/stream": {
       const pertanyaan = String(isi.pertanyaan);
       // pertanyaan ini sengaja tidak pernah selesai, untuk menguji tombol berhenti

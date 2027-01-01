@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PILIHAN_PESTA, RUMAH_CONTOH } from "@/data/contoh";
 import katalogRumahRaw from "@/data/katalog-rumah.json";
+import rekamanGedung from "@/data/rekaman-gedung.json";
 import rekaman from "@/data/rekaman.json";
 import rumahContohRaw from "@/data/rumah-contoh.json";
 import { KATALOG_REKAMAN, KPR_KOSONG, WILAYAH, gambarRumah, gantiCaraBeli, kprDariKatalog, kprDariRumahTerdekat, kunciRumah, rentangHarga, saringKatalog } from "@/data/katalog";
@@ -29,9 +30,9 @@ describe("katalog rumah", () => {
   });
 
   it("setiap harga menunjuk sumber yang benar, tanpa Rumah123 dan aturan subsidi yang sudah dicabut", () => {
-    expect(JSON.stringify([katalogRumahRaw, rumahContohRaw])).not.toMatch(/rumah123|689\/KPTS/i);
+    expect(JSON.stringify([katalogRumahRaw, rumahContohRaw, rekamanGedung])).not.toMatch(/rumah123|689\/KPTS/i);
 
-    const semuaRumahContoh = [...rumahContohRaw.awal.pilihan, ...rumahContohRaw.akhir.pilihan].flatMap((p) => p.rumah);
+    const semuaRumahContoh = [...rumahContohRaw.awal.pilihan, ...rumahContohRaw.akhir.pilihan, ...rekamanGedung.rumah.pilihan].flatMap((p) => p.rumah);
     for (const item of [...katalogRumahRaw, ...semuaRumahContoh]) {
       if (item.status === "perkiraan") {
         expect(item.sumber_url).toBe(BI_URL);
@@ -129,6 +130,14 @@ describe("rumah yang masih terjangkau setelah pesta", () => {
     const pesta = RUMAH_CONTOH.pilihan.map((p) => ({ tamu: p.jumlah_tamu, biaya: p.biaya_pesta }));
     expect(pesta).toEqual([...PILIHAN_PESTA].reverse().map(({ tamu, biaya }) => ({ tamu, biaya })));
     expect(RUMAH_CONTOH.jumlah_katalog).toBe(KATALOG_REKAMAN.length);
+  });
+
+  it("rumah di kota pasangan didahulukan, seperti urutan dari backend", () => {
+    for (const p of [...rumahContohRaw.awal.pilihan, ...rumahContohRaw.akhir.pilihan, ...rekamanGedung.rumah.pilihan]) {
+      const kota = p.rumah.map((x) => x.kota_kab === RUMAH_CONTOH.kota_kab);
+      expect(kota).toEqual([...kota].sort((a, b) => Number(b) - Number(a)));
+      expect(kota[0]).toBe(true);
+    }
   });
 
   it("semua rumah di rekaman memenuhi batas tunggu dan batas cicilan", () => {

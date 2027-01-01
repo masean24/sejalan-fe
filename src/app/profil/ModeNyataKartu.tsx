@@ -79,7 +79,10 @@ export function ModeNyataKartu({ pintas }: { pintas?: PintasContoh }) {
     }
   }
 
-  const undangKeluarga = (
+  // server menolak masukan baru untuk rencana yang sudah disepakati
+  const undangKeluarga = r.status === "TERKUNCI" ? (
+    <p className="t-kecil text-teks-redup">Rencana sudah terkunci. Buat versi baru dulu untuk menerima masukan keluarga.</p>
+  ) : (
     <>
       <p className="t-mini text-teks-redup">Satu tautan hanya bisa dipakai untuk sekali kirim.</p>
       {tautanKeluarga ? (

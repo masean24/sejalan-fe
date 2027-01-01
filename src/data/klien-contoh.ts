@@ -1,8 +1,12 @@
+import { rupiahPenuh } from "@/lib/format";
 import { KATALOG_REKAMAN } from "./katalog";
 import { GalatApi, type FilterOpsiVendor, type Klien } from "./klien";
+import rekamanGedung from "./rekaman-gedung.json";
 import rekaman from "./rekaman.json";
 import rumahContoh from "./rumah-contoh.json";
-import type { CekSubsidi, HasilRumahTerdekat, Komparasi, LangkahAgen, OpsiVendor, Penawaran, Persetujuan, Rencana, Skenario, StatusRencana } from "./tipe";
+import type { CekSubsidi, HasilRumahTerdekat, Kategori, Komparasi, LangkahAgen, OpsiJalankanAgen, OpsiVendor, Penawaran, Persetujuan, PesanVendor, Rencana, Skenario, StatusRencana } from "./tipe";
+
+const BATAS_PESTA = 120_000_000;
 
 /**
  * Pengganti backend saat NEXT_PUBLIC_API_URL kosong. Semua angka adalah rekaman
@@ -14,7 +18,7 @@ export function buatKlienContoh(jeda = 900): Klien {
     rencana: Rencana;
     skenarioAwal: Skenario[];
     skenarioAkhir: Skenario[];
-    pesan: Rencana["pesan_vendor"][number];
+    pesan: PesanVendor;
     vendor: { id: string; nama: string; kategori: "katering" | "gedung" }[];
     penawaran: Penawaran;
     komparasi: Komparasi;
@@ -24,19 +28,28 @@ export function buatKlienContoh(jeda = 900): Klien {
   let r: Rencana;
   let penawaran: Penawaran[];
   let langkah: number;
+  let kategoriDituju: Kategori;
   const mulai = () => {
     r = structuredClone(d.rencana);
     penawaran = [];
     langkah = 0;
+    kategoriDituju = "katering";
   };
   mulai();
+
+  /** Percakapan yang pernah direkam, menurut jenis vendornya. Nama vendor di dalamnya diganti dengan yang dipilih pengguna. */
+  const REKAMAN: Partial<Record<Kategori, { isi: string; penawaran: Penawaran; skenario: Skenario[]; rumah: unknown }>> = {
+    katering: { isi: d.pesan.isi, penawaran: d.penawaran, skenario: d.skenarioAkhir, rumah: rumahContoh.akhir },
+    gedung: { isi: rekamanGedung.isi_pesan, penawaran: rekamanGedung.penawaran as Penawaran, skenario: rekamanGedung.skenario as unknown as Skenario[], rumah: rekamanGedung.rumah },
+  };
+  const pesanKini = () => r.pesan_vendor.at(-1);
 
   const tunggu = () => new Promise((s) => setTimeout(s, jeda));
   const tetap = async () => {
     throw new GalatApi("DATA_CONTOH", "Mode data contoh: angka tidak bisa diubah. Sambungkan backend untuk memakai angka kalian.");
   };
   const setujuBerdua = (objek: Persetujuan["objek"], objekId?: string) =>
-    ["calon_a", "calon_b"].every((p) => r.persetujuan.some((s) => s.pihak_id === p && s.versi === r.versi && s.objek === objek && (!objekId || s.objek_id === objekId)));
+    ["calon_a", "calon_b"].every((p) => r.persetujuan.some((s) => s.pihak_id === p && s.versi === r.versi && s.objek === objek && s.keputusan === "setuju" && (!objekId || s.objek_id === objekId)));
   /** Kunci hanya sah bila keduanya memilih pilihan akhir yang sama. */
   const pilihanAkhirSama = () => {
     const pilihan = (p: string) => r.persetujuan.filter((s) => s.pihak_id === p && s.versi === r.versi && s.objek === "rencana_akhir" && s.keputusan === "setuju").map((s) => s.objek_id);
@@ -48,7 +61,18 @@ export function buatKlienContoh(jeda = 900): Klien {
   // banyak langkah agen yang sudah tercatat pada akhir tiap status
   const sampai = (alat: string) => d.riwayat.findIndex((x) => x.alat === alat);
 
-  const jalankanAgen = async () => {
+  /** Vendor yang dipilih pengguna sebelum agen menulis. Tanpa pilihan, vendor pertama di rekaman. */
+  const vendorDipilih = (opsi?: number | OpsiJalankanAgen): { id: string | null; nama: string; kategori: Kategori } => {
+    const { vendor_ids, vendor_pilihan: p } = typeof opsi === "object" ? opsi : {};
+    const v = p ? { id: null, nama: p.vendor_nama.trim(), kategori: p.kategori ?? ("katering" as const) } : vendor_ids?.length ? d.vendor.find((x) => x.id === vendor_ids[0]) : d.vendor[0];
+    if (!v) throw new GalatApi("TIDAK_DITEMUKAN", "Vendor yang dipilih tidak ditemukan.", 404);
+    if (!REKAMAN[v.kategori] || (p?.saluran ?? "simulasi") !== "simulasi") {
+      throw new GalatApi("DATA_CONTOH", "Rekaman contoh hanya punya balasan katering dan gedung lewat vendor simulasi.", 400);
+    }
+    return v;
+  };
+
+  const jalankanAgen = async (_id: string, opsi?: number | OpsiJalankanAgen) => {
     await tunggu();
     const lanjut: Partial<Record<StatusRencana, () => void>> = {
       DRAF: () => {
@@ -57,13 +81,19 @@ export function buatKlienContoh(jeda = 900): Klien {
         langkah = sampai("susun_vendor");
       },
       MENYUSUN_PESAN: () => {
-        r.pesan_vendor = [{ ...d.pesan, versi_rencana: r.versi }];
+        const v = vendorDipilih(opsi);
+        const rekam = REKAMAN[v.kategori]!;
+        kategoriDituju = v.kategori;
+        // tiap draf punya nomor sendiri, supaya persetujuan draf lama tidak berlaku untuk draf baru
+        const id = r.pesan_vendor.length ? `${d.pesan.id}-${r.pesan_vendor.length + 1}` : d.pesan.id;
+        r.pesan_vendor.push({ ...d.pesan, id, vendor_id: v.id, vendor_nama_bebas: v.nama, isi: rekam.isi.replaceAll(rekam.penawaran.vendor_nama, v.nama), versi_rencana: r.versi });
         r.status = "MENUNGGU_IZIN_KIRIM";
         langkah = sampai("kirim_permintaan");
       },
       MEMERIKSA_BIAYA: () => {
-        penawaran = [d.penawaran];
-        r.skenario = d.skenarioAkhir.map((s) => ({ ...s, versi: r.versi }));
+        const rekam = REKAMAN[kategoriDituju]!;
+        penawaran = penawaran.map((p) => ({ ...p, biaya: rekam.penawaran.biaya.map((b) => ({ ...b, kutipan: b.kutipan.replaceAll(rekam.penawaran.vendor_nama, p.vendor_nama) })) }));
+        r.skenario = rekam.skenario.map((s) => ({ ...s, versi: r.versi }));
         r.status = "MENUNGGU_KUNCI";
         langkah = d.riwayat.length;
       },
@@ -75,8 +105,17 @@ export function buatKlienContoh(jeda = 900): Klien {
   const opsiVendor = async (_id: string, filter?: FilterOpsiVendor): Promise<OpsiVendor> => {
     const kategori = filter?.kategori;
     const jumlah_tamu = filter?.jumlah_tamu ?? r.target_tamu;
+    const kota_kab = filter?.kota_kab ?? r.kota_kab;
     const biayaGedung = r.biaya_gedung ?? 25_000_000;
-    const batas = 120_000_000;
+    /** Meniru penilaian backend, supaya harga, alasan, dan tandanya selalu cocok dengan jumlah tamunya. */
+    const nilai = (jenis: "gedung" | "katering", total: number) => {
+      const pesta = r.kebutuhan_lain + total + (jenis === "gedung" ? jumlah_tamu * r.harga_per_tamu : biayaGedung);
+      const masuk_kriteria = pesta <= BATAS_PESTA;
+      return {
+        masuk_kriteria,
+        alasan_kriteria: `Estimasi total pesta${jenis === "gedung" ? " dengan venue ini" : ""} (${rupiahPenuh(pesta)}) ${masuk_kriteria ? "masih di dalam" : "melewati"} batas anggaran ${rupiahPenuh(BATAS_PESTA)}.`,
+      };
+    };
     const acuanSemua: OpsiVendor["acuan_vendor_nyata"] = [
       {
         nama_item: "Sewa gedung serbaguna contoh (Kab. Bogor)",
@@ -86,8 +125,7 @@ export function buatKlienContoh(jeda = 900): Klien {
         harga_maks: 35_000_000,
         perkiraan_total_min: 18_000_000,
         perkiraan_total_maks: 35_000_000,
-        masuk_kriteria: true,
-        alasan_kriteria: "Estimasi total pesta dengan venue ini masih di dalam batas anggaran Rp120.000.000.",
+        ...nilai("gedung", 18_000_000),
         status: "perkiraan",
         sumber_url: "",
         diambil_pada: "2026-12-27",
@@ -99,39 +137,32 @@ export function buatKlienContoh(jeda = 900): Klien {
         satuan: "per_tamu",
         harga_min: 150_000,
         harga_maks: 220_000,
-        perkiraan_total_min: 45_000_000,
-        perkiraan_total_maks: 66_000_000,
-        masuk_kriteria: true,
-        alasan_kriteria: "Estimasi total pesta masih di dalam batas anggaran Rp120.000.000.",
+        perkiraan_total_min: 150_000 * jumlah_tamu,
+        perkiraan_total_maks: 220_000 * jumlah_tamu,
+        ...nilai("katering", 150_000 * jumlah_tamu),
         status: "perkiraan",
         sumber_url: "",
         diambil_pada: "2026-12-27",
         catatan: "Data contoh offline untuk rencana demo Kab. Bogor.",
       },
     ];
-    const kandidatSemua: OpsiVendor["kandidat_simulasi"] = d.vendor.map((v) => ({
-      id: v.id,
-      nama: v.nama,
-      kategori: v.kategori,
-      kota_kab: r.kota_kab,
-      simulasi: true,
-      perkiraan_total_min: v.kategori === "gedung" ? 18_000_000 : 45_000_000,
-      perkiraan_total_maks: v.kategori === "gedung" ? 35_000_000 : 66_000_000,
-      masuk_kriteria: true,
-      alasan_kriteria: "Masih di dalam batas anggaran pesta Rp120.000.000.",
-      bisa_ditanyai_bersama: false,
-    }));
+    const kandidatSemua: OpsiVendor["kandidat_simulasi"] = d.vendor.map((v) => {
+      const brosur = v.kategori === "gedung" ? 28_000_000 : 200_000 * jumlah_tamu;
+      return { id: v.id, nama: v.nama, kategori: v.kategori, kota_kab, simulasi: true, perkiraan_total_min: brosur, perkiraan_total_maks: brosur, ...nilai(v.kategori, brosur), bisa_ditanyai_bersama: false };
+    });
+    // rekamannya hanya untuk kota rencana contoh
+    const sesuai = (x: { kategori: Kategori }) => kota_kab === r.kota_kab && (!kategori || x.kategori === kategori);
     return {
       rencana_id: r.id,
-      kota_kab: r.kota_kab,
+      kota_kab,
       jumlah_tamu,
       mode_demo: true,
-      batas_anggaran_pesta: batas,
+      batas_anggaran_pesta: BATAS_PESTA,
       harga_per_tamu_rencana: r.harga_per_tamu,
       biaya_gedung_rencana: biayaGedung,
       kebutuhan_lain_rencana: r.kebutuhan_lain,
-      kandidat_simulasi: kategori ? kandidatSemua.filter((k) => k.kategori === kategori) : kandidatSemua,
-      acuan_vendor_nyata: kategori ? acuanSemua.filter((a) => a.kategori === kategori) : acuanSemua,
+      kandidat_simulasi: kandidatSemua.filter(sesuai),
+      acuan_vendor_nyata: acuanSemua.filter(sesuai),
       kombinasi_paket: [
         {
           nama_paket: "Paket Hemat Contoh",
@@ -169,7 +200,8 @@ export function buatKlienContoh(jeda = 900): Klien {
     komparasi: async () => d.komparasi,
     komparasiSkemaRumah: tetap,
     katalogRumah: async () => ({ jumlah: KATALOG_REKAMAN.length, status_ketersediaan: "tersedia", daftar: KATALOG_REKAMAN }),
-    rumahTerdekat: async () => structuredClone(penawaran.some((p) => p.biaya.length) ? rumahContoh.akhir : rumahContoh.awal) as unknown as HasilRumahTerdekat,
+    cariReferensi: tetap,
+    rumahTerdekat: async () => structuredClone(penawaran.some((p) => p.biaya.length) ? REKAMAN[kategoriDituju]!.rumah : rumahContoh.awal) as HasilRumahTerdekat,
     opsiVendor,
     ringkasanKeluarga: async () => ({
       judul: "Ringkasan Rencana Contoh",
@@ -182,7 +214,7 @@ export function buatKlienContoh(jeda = 900): Klien {
       batas_tunggu_bulan: r.batas_tunggu_bulan,
       pihak: structuredClone(r.pihak),
       skenario: structuredClone(r.skenario),
-      temuan_penawaran_vendor: structuredClone(penawaran),
+      temuan_penawaran_vendor: structuredClone(penawaran).map((p) => ({ ...p, dihitung: true })),
       persetujuan_versi_terkini: r.persetujuan.filter((s) => s.versi === r.versi),
       catatan_privasi: "Dokumen ini dibuat untuk transparansi keluarga. Batas dana pribadi tiap calon tidak disertakan.",
       dibuat_pada: new Date().toISOString(),
@@ -193,10 +225,13 @@ export function buatKlienContoh(jeda = 900): Klien {
     buatDrafNego: tetap,
     emailAktif: async () => false,
     async kirimPesan() {
-      if (!setujuBerdua("pesan_vendor", d.pesan.id)) throw belum();
+      const pesan = pesanKini();
+      if (!pesan || !setujuBerdua("pesan_vendor", pesan.id)) throw belum();
       await tunggu();
-      r.pesan_vendor = [{ ...d.pesan, status: "terkirim" }];
-      penawaran = [{ ...d.penawaran, biaya: [] }];
+      pesan.status = "terkirim";
+      const rekam = REKAMAN[kategoriDituju]!.penawaran;
+      const vendor_nama = pesan.vendor_nama_bebas ?? rekam.vendor_nama;
+      penawaran = [{ ...rekam, pesan_id: pesan.id, vendor_nama, isi_asli: rekam.isi_asli.replaceAll(rekam.vendor_nama, vendor_nama), biaya: [] }];
       r.status = "MEMERIKSA_BIAYA";
       return {};
     },
@@ -211,6 +246,11 @@ export function buatKlienContoh(jeda = 900): Klien {
     async setujui(_, isi) {
       if (isi.versi !== r.versi) throw new GalatApi("VERSI_BERUBAH", "Rencana sudah berubah. Muat ulang halaman.", 409);
       r.persetujuan = [...r.persetujuan, { ...isi, objek_id: isi.objek_id ?? null }];
+      const draf = pesanKini();
+      if (isi.objek === "pesan_vendor" && isi.keputusan !== "setuju" && r.status === "MENUNGGU_IZIN_KIRIM" && draf) {
+        draf.status = "ditolak";
+        r.status = "MENYUSUN_PESAN";
+      }
       if (isi.objek === "batas_pesta" && r.status === "MENUNGGU_BATAS" && setujuBerdua("batas_pesta")) r.status = "MENYUSUN_PESAN";
     },
     async kunci() {
@@ -225,7 +265,7 @@ export function buatKlienContoh(jeda = 900): Klien {
     aturUlang: async () => mulai(),
     hapusRencana: tetap,
     jalankanAgen,
-    jalankanAgenStream: async () => jalankanAgen(),
+    jalankanAgenStream: async (id, onAcaraAtauOpsi, opsi) => jalankanAgen(id, typeof onAcaraAtauOpsi === "function" ? opsi : onAcaraAtauOpsi),
     tanyaKopilot: tetap,
     tanyaKopilotStream: tetap,
     jalankanMutasiMentah: tetap,

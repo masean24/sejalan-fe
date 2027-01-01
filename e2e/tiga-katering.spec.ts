@@ -31,6 +31,13 @@ async function sampaiBanding(page: Page) {
 test("tiga katering ditanyai bersama, dan tiap tahap tetap ada setelah dimuat ulang", async ({ page }) => {
   await bukaPesan(page);
   await page.reload();
+  // harga brosur milik vendor itu sendiri dibedakan dari kisaran harga di kotanya
+  const kandidat = page.getByRole("list", { name: "Kandidat vendor simulasi" }).getByRole("listitem");
+  await expect(kandidat.filter({ hasText: RASA })).toContainText("Harga brosur Rp60 juta");
+  await expect(kandidat.filter({ hasText: SAJI })).toContainText("Harga brosur Rp45 juta");
+  await expect(page.getByText("Harga brosur belum termasuk biaya tambahan.")).toBeVisible();
+  await expect(kandidat.filter({ hasText: "Aula Taman Teduh" })).toContainText("Kisaran di Kab. Bogor Rp18 juta – Rp35 juta");
+  await expect(kandidat.filter({ hasText: "Aula Taman Teduh" })).toContainText("Belum dinilai");
   await tombol(page, "Siapkan draf pesan").click();
   await expect(page.getByRole("heading", { name: "Pertanyaan untuk tiga katering" })).toBeVisible();
   await page.reload();

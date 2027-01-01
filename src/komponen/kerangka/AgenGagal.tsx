@@ -1,12 +1,13 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import { useDataRencana } from "@/data/rencana";
 import { Kartu } from "@/komponen/ui/Kartu";
 import { TautanTombol, Tombol } from "@/komponen/ui/Tombol";
 
-/** Agen berhenti karena galat. Rencana di server tidak hilang, jadi langkahnya bisa diulang. */
-export function AgenGagal() {
+/** Agen berhenti karena galat. Rencana di server tidak hilang, jadi langkahnya bisa diulang. `children` untuk jalan keluar lain di halaman itu. */
+export function AgenGagal({ children }: { children?: ReactNode }) {
   const { galatAgen, agenTerputus, jalankanAgen, sibuk } = useDataRencana();
   return (
     <Kartu className="items-start">
@@ -26,6 +27,7 @@ export function AgenGagal() {
         <Tombol disabled={sibuk !== null} onClick={() => void jalankanAgen()}>
           Coba lagi
         </Tombol>
+        {children}
         <TautanTombol href="/profil" jenis="garis">
           Ubah syarat
         </TautanTombol>

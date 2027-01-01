@@ -2,7 +2,7 @@
 
 Website yang membantu calon pengantin membongkar biaya vendor di luar brosur, menyepakati pesta yang sanggup dibayar, dan melihat dampaknya ke rencana rumah.
 
-Product Requirements Document, draf 4, 24 Desember 2026, diperbarui 30 Desember 2026. Menggantikan draf 3, yang masih memakai nama JanjiSama.  
+Product Requirements Document, draf 4, 24 Desember 2026, diperbarui 1 Januari 2027. Menggantikan draf 3, yang masih memakai nama JanjiSama.  
 Lomba: Tech League 2026, cabang Software Development (GDGoC IPB University).
 
 > **Pesan utama:** vendor termurah di brosur belum tentu vendor termurah sebenarnya.
@@ -121,7 +121,7 @@ Aturan fitur rumah:
 
 P0 wajib ada saat pengumpulan. P1 dikerjakan jika semua P0 stabil.
 
-| Kode | Fitur | Dianggap selesai jika | Prioritas | Keadaan 30 Des |
+| Kode | Fitur | Dianggap selesai jika | Prioritas | Keadaan 1 Jan |
 | --- | --- | --- | --- | --- |
 | F1 | **Profil dana.** Tabungan, gaji, setoran, utang, dana darurat, dan target rumah. | Dana darurat tidak pernah terpakai oleh skenario. | P0 | Berjalan |
 | F2 | **Rencana KPR biasa.** Uang muka, tenor, bunga promo, dan bunga setelahnya. | Cicilan sebelum dan sesudah promo sama dengan hitungan pembanding. | P0 | Berjalan |
@@ -139,7 +139,8 @@ P0 wajib ada saat pengumpulan. P1 dikerjakan jika semua P0 stabil.
 | F14 | **Rumah yang masih terjangkau** setelah tiap ukuran pesta. | Dana awal dan cicilannya masih di dalam batas pasangan. | P1 | Berjalan |
 | F15 | **Ringkasan keluarga** siap cetak. | Tidak memuat batas rahasia. | P1 | Berjalan |
 | F16 | **Mode Nyata dua perangkat** dan portal vendor. | Tiap calon hanya bisa menyetujui atas namanya sendiri. | P1 | Berjalan |
-| F17 | **Email vendor sungguhan.** | Terkirim hanya setelah disetujui berdua. | P1 | Kode ada, layanan email belum aktif |
+| F17 | **Email vendor sungguhan.** | Terkirim hanya setelah disetujui berdua, dan hanya dari Mode Nyata setelah pasangan bergabung. | P1 | Kode ada, layanan email belum aktif |
+| F18 | **Harga pasar terbaru.** Promo KPR dan harga vendor dicari di web. | Setiap hasil menampilkan sumbernya. Angka dan nama pasangan tidak ikut dikirim. | P1 | Berjalan |
 
 **Di luar lingkup:** pembayaran, pemesanan sungguhan, pengajuan KPR ke bank, investasi, undangan digital, dan daftar tamu.
 

@@ -296,6 +296,18 @@ export type SumberReferensiPasar = {
   domain: string;
 };
 
+export type TopikReferensi = "rumah" | "vendor_pesta" | "bunga_kpr" | "umum";
+
+/** Jawaban GET /referensi/cari. `mode_cadangan` berarti pencarian webnya gagal, jadi isinya dari catatan Sejalan. */
+export type HasilReferensi = {
+  kueri: string;
+  topik: TopikReferensi;
+  ringkasan: string;
+  sumber: SumberReferensiPasar[];
+  mode_cadangan: boolean;
+  diambil_pada: string;
+};
+
 /** Rumah katalog yang sudah dihitung backend dengan dana pasangan. */
 export type RumahTerdekat = ItemKatalogRumah & {
   skema: JenisHunian;
@@ -542,6 +554,8 @@ export type RingkasanKeluarga = {
     vendor_nama: string;
     kategori: Kategori;
     sumber: string;
+    /** false untuk chat tempelan dan vendor yang tidak dipakai di hitungan. */
+    dihitung?: boolean;
     biaya: Biaya[];
   }[];
   persetujuan_versi_terkini: Persetujuan[];
@@ -549,6 +563,7 @@ export type RingkasanKeluarga = {
   dibuat_pada: string;
 };
 
+/** Harga brosur vendor itu sendiri ditulis sebagai satu angka. Bila brosurnya tidak ada, isinya kisaran harga sejenis di kotanya. */
 export type KandidatVendorSimulasi = {
   id: string;
   nama: string;
