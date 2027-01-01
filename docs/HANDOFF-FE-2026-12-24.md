@@ -66,13 +66,25 @@ Baca dulu `AGENTS.md`, [STRUKTUR](STRUKTUR.md), [KEPUTUSAN](KEPUTUSAN.md), dan P
 
 ## 3. Menunggu backend
 
+### Usulan katering masih berubah-ubah
+
+Ini perlu diperbaiki di backend sebelum video direkam. Alur tiga katering di rencana contoh diulang 6 kali pada 1 Januari, dengan backend live dan AI sungguhan:
+
+| Hasil akhir | Berapa kali |
+| --- | --- |
+| Agen mengusulkan Pawon Kirana Asih: 200 tamu, Rp114,7 juta, 19 bulan | 5 |
+| Agen mengusulkan Rasa Asri: 250 tamu, Rp120 juta, 20 bulan, seperti di README dan PRD | 1 |
+
+Penyebabnya, AI sering menandai lembur Rasa Asri `perlu_ditanyakan: true` karena bersyarat ("lewat pukul 21.00"). Padahal angkanya tertulis, Rp3,5 juta, dan sudah masuk total. `perbandingan-vendor.ts` di backend lalu menganggap harga Rasa Asri belum pasti. Website hanya menampilkan hasilnya.
+
+Setelah diperbaiki, ulangi alurnya minimal 5 kali. Hasilnya harus selalu 250 tamu, Rp120 juta, dan 20 bulan.
+
 ### Periksa setelah website tayang
 
-Perubahan 30 Desember dan 1 Januari baru diuji dengan kode backend yang dijalankan lokal, tanpa layanan AI.
+Alur gedung sudah dicoba dengan backend live dan AI sungguhan pada 1 Januari, dari komputer lokal. Setelah website tayang, pastikan hasilnya sama:
 
 - [ ] Buka Pesan di rencana contoh. Rasa Asri Rp60 juta, Pawon Kirana Asih Rp55,5 juta, Saji Wening Rp45 juta, dan Aula Taman Teduh Rp28 juta berlabel "Lewat batas".
-- [ ] Lanjutkan dengan tiga katering sampai rencana terkunci. Hasil akhirnya 250 tamu, Rp120 juta, dan 20 bulan. Ulangi minimal 3 kali.
-- [ ] Ulangi dengan Aula Taman Teduh saja. Di Penawaran muncul saran memperbarui sewa gedung ke Rp28 juta. Setelah dipakai, agen memeriksa ulang dan halaman Setujui tetap berisi tiga pilihan.
+- [ ] Tanyai Aula Taman Teduh saja. Di Penawaran muncul saran memperbarui sewa gedung ke Rp28 juta. Setelah dipakai, agen memeriksa ulang dan halaman Setujui tetap berisi tiga pilihan.
 
 ### Riwayat migrasi Supabase
 
@@ -106,13 +118,13 @@ Kodenya sudah ada, tetapi belum aktif. Backend butuh `RESEND_API_KEY`, `RESEND_F
 
 ### 4.2 Waktu tunggu agen saat merekam video
 
-Diukur di website live pada 30 Desember, sebelum perubahan hari itu:
+Diukur satu kali pada 1 Januari, dengan backend live dan AI sungguhan:
 
 | Langkah | Lama |
 | --- | --- |
-| Menyusun skenario | 10 detik |
-| Menulis pesan untuk tiga katering | 11 detik |
-| Mengirim, menerima balasan, dan memeriksa biaya | 14 detik |
+| Menyusun skenario | 8 detik |
+| Menulis pesan untuk tiga katering | 2 detik |
+| Mengirim, menerima balasan, dan memeriksa biaya | 11 detik |
 
 Video lomba paling lama 3 menit, jadi siapkan narasi untuk mengisi waktu tunggunya.
 
