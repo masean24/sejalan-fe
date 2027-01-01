@@ -100,7 +100,7 @@ export function AliranLiveAgen({ acara, ringkas = false }: { acara: AcaraStreamA
               <RefreshCw className="mt-0.5 size-4 shrink-0 text-aksen-teks" aria-hidden />
               <div>
                 <span className="font-semibold text-aksen-teks">Koreksi mandiri putaran #{iter}:</span>{" "}
-                <span>{String(d.strategi ?? "")}</span>
+                <span>{tanpaIstilah(String(d.strategi ?? ""))}</span>
                 {sebelum && sesudah ? <span className="block text-teks-redup">{sebelum} → {sesudah}</span> : null}
               </div>
             </li>
@@ -286,7 +286,7 @@ export function TimelineKoreksiMandiri({ jejak }: { jejak: JejakKoreksi[] }) {
           <li key={j.iterasi} className="flex flex-col gap-1.5 rounded-kontrol bg-permukaan-2 p-3.5 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0 flex-1">
               <p className="font-semibold">
-                Putaran #{j.iterasi}: {j.strategi}
+                Putaran #{j.iterasi}: {tanpaIstilah(j.strategi)}
               </p>
               <p className="t-kecil text-teks-redup">
                 Biaya {rupiahSingkat(j.biaya_sebelum)} → <strong>{rupiahSingkat(j.biaya_sesudah)}</strong>

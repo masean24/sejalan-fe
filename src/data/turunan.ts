@@ -290,8 +290,14 @@ export const LABEL_RISIKO: Record<SkorTransparansi["tingkat_risiko"], string> = 
   bahaya_injeksi: "berisi perintah untuk agen",
 };
 
-/** Judul dari backend memakai istilah teknis dalam kurung. Pengguna cukup melihat nama agennya. */
-export const tanpaIstilah = (teks: string) => teks.replace(/\s*\((?:Zero-Knowledge|Red-Team|Self-Correction Loop)\)/gi, "");
+/** Judul dan langkah agen dari backend kadang memuat istilah teknis. Pengguna cukup membaca kalimat sehari-harinya. */
+export const tanpaIstilah = (teks: string) =>
+  teks
+    .replace(/\s*\((?:Zero-Knowledge|Red-Team|Self-Correction(?: Loop)?)\)/gi, "")
+    .replace(/^Goal-Seeking Solver:\s*(\p{L})/iu, (_, huruf: string) => huruf.toUpperCase())
+    .replace(/agar target hunian tetap ≤ (\d+) bulan/i, "supaya dana rumah siap paling lama $1 bulan")
+    .replace(/^Audit biaya sebenarnya/i, "Biaya sebenarnya")
+    .replace(/^Uji opsi efisiensi menengah/i, "Coba pilihan yang lebih kecil");
 
 export const NAMA_ALAT: Record<string, string> = {
   hitung_skenario: "Menghitung skenario pesta",

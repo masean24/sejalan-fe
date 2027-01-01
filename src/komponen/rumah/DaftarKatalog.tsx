@@ -1,6 +1,6 @@
 "use client";
 
-import { Bath, BedDouble, Check, ExternalLink, Ruler } from "lucide-react";
+import { Bath, BedDouble, Check, Ruler } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { KATALOG_REKAMAN, WILAYAH, kunciRumah, namaTipe, rentangHarga, saringKatalog, type Saringan } from "@/data/katalog";
 import { useRencana } from "@/data/rencana";
@@ -8,7 +8,8 @@ import type { ItemKatalogRumah, KondisiRumah } from "@/data/tipe";
 import { LABEL_KONDISI_RUMAH } from "@/data/turunan";
 import { IsianPilihan } from "@/komponen/ui/Isian";
 import { Tombol } from "@/komponen/ui/Tombol";
-import { rupiahSingkat, tanggalPendek } from "@/lib/format";
+import { rupiahSingkat } from "@/lib/format";
+import { AsalHarga } from "./AsalHarga";
 import { PanggungRumah } from "./PanggungRumah";
 
 const PILIHAN_WILAYAH = [{ nilai: "", label: "Semua Jabodetabek" }, ...WILAYAH.map((w) => ({ nilai: w, label: w }))];
@@ -77,7 +78,6 @@ export function DaftarKatalog({ wilayahAwal = "", mati = false, terpilih = null,
 }
 
 function KartuRumah({ rumah: x, mati, dipilih, onPilih }: { rumah: ItemKatalogRumah; mati: boolean; dipilih: boolean; onPilih: (x: ItemKatalogRumah) => void }) {
-  const sumber = x.sumber_url?.startsWith("https://") ? x.sumber_url : null;
   return (
     <li className={`flex flex-col overflow-hidden rounded-kartu border bg-permukaan shadow-kertas ${dipilih ? "border-merek outline-2 outline-merek" : "border-garis"}`}>
       <PanggungRumah rumah={x} label={[LABEL_KONDISI_RUMAH[x.kondisi], ...(x.cocok_skema.includes("subsidi") ? ["Bisa KPR subsidi"] : [])]} />
@@ -100,19 +100,7 @@ function KartuRumah({ rumah: x, mati, dipilih, onPilih }: { rumah: ItemKatalogRu
           {x.catatan}
           {x.estimasi_renovasi_min > 0 ? `. Perkiraan renovasi mulai ${rupiahSingkat(x.estimasi_renovasi_min)}` : ""}.
         </p>
-        <p className="t-kecil mt-auto text-teks-redup">
-          {x.status === "terverifikasi" ? "Acuan resmi" : "Perkiraan pasar"}
-          {x.diambil_pada ? `, ${tanggalPendek(x.diambil_pada)}` : ""}
-          {sumber ? (
-            <>
-              {" · "}
-              <a href={sumber} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-aksen-teks underline underline-offset-2">
-                Sumber
-                <ExternalLink className="size-3.5" aria-hidden />
-              </a>
-            </>
-          ) : null}
-        </p>
+        <AsalHarga rumah={x} />
         <Tombol jenis={dipilih ? "merek" : "garis"} penuh disabled={mati} aria-pressed={dipilih} onClick={() => onPilih(x)}>
           {dipilih ? <Check className="size-5" aria-hidden /> : null}
           {dipilih ? "Dipilih" : "Pilih rumah ini"}

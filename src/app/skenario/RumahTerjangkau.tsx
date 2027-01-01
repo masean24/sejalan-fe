@@ -1,18 +1,19 @@
 "use client";
 
-import { Check, ExternalLink } from "lucide-react";
+import { Check } from "lucide-react";
 import { useState } from "react";
 import { KPR_KOSONG, kprDariRumahTerdekat, kunciRumah, namaTipe, rentangHarga } from "@/data/katalog";
 import { ubahan } from "@/data/isian-profil";
 import { useDataRencana } from "@/data/rencana";
 import type { HasilRumahTerdekat, RumahTerdekat } from "@/data/tipe";
 import { LABEL_KONDISI_RUMAH, sudahSampai } from "@/data/turunan";
+import { AsalHarga } from "@/komponen/rumah/AsalHarga";
 import { PanggungRumah } from "@/komponen/rumah/PanggungRumah";
 import { BarisNilai, Garis } from "@/komponen/ui/Kartu";
 import { Muncul } from "@/komponen/ui/Muncul";
 import { Tab } from "@/komponen/ui/Tab";
 import { Tombol } from "@/komponen/ui/Tombol";
-import { persenDariBp, rupiahSingkat, tanggalPendek } from "@/lib/format";
+import { persenDariBp, rupiahSingkat } from "@/lib/format";
 
 /** Tempat daftar rumah selama masih dicari, supaya isi di bawahnya tidak melompat jauh saat daftarnya datang. */
 export function RumahDicari() {
@@ -88,19 +89,7 @@ export function RumahTerjangkau({ hasil, tamuTarget }: { hasil: HasilRumahTerdek
                 <BarisNilai label="Dana awal" nilai={rupiahSingkat(x.dana_awal)} />
                 <BarisNilai label="Siap dalam" nilai={x.bulan_menunggu === null ? "Dana tidak cukup" : `${x.bulan_menunggu} bulan`} nada={x.lewat_batas_tunggu ? "buruk" : "biasa"} />
                 <BarisNilai label="Cicilan" nilai={x.cicilan_lanjut ? `${rupiahSingkat(x.cicilan_lanjut)} per bulan` : "Tidak ada"} nada={x.lewat_batas_rasio ? "buruk" : "biasa"} />
-                <p className="t-kecil mt-auto text-teks-redup">
-                  {x.status === "terverifikasi" ? "Acuan resmi" : "Perkiraan pasar"}
-                  {x.diambil_pada ? `, ${tanggalPendek(x.diambil_pada)}` : ""}
-                  {x.sumber_url?.startsWith("https://") ? (
-                    <>
-                      {" · "}
-                      <a href={x.sumber_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-aksen-teks underline underline-offset-2">
-                        Sumber
-                        <ExternalLink className="size-3.5" aria-hidden />
-                      </a>
-                    </>
-                  ) : null}
-                </p>
+                <AsalHarga rumah={x} />
                 {bisaGanti || kini ? (
                   <Tombol jenis={kini ? "merek" : "garis"} penuh disabled={kini || sibuk !== null} onClick={() => void jadikanTarget(x)}>
                     {kini ? <Check className="size-5" aria-hidden /> : null}

@@ -73,7 +73,7 @@ export function AdeganRumah() {
       <div className="mx-auto max-w-[1312px] px-5 pt-10 md:px-8 md:pt-20">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
           <h2 id="judul-rumah" className="t-display text-teks lg:max-w-[760px]">
-            <Muncul>Habis pesta, rumahnya mana?</Muncul>
+            <Muncul>Rencana rumah setelah pesta</Muncul>
           </h2>
           <Muncul tunda={0.12} className="flex flex-col items-start gap-5 lg:max-w-[400px] lg:pb-1.5">
             <p className="t-lead text-teks">Isi budget nikah kalian. Agen mencari rumah yang masih terjangkau setelah pestanya dibayar.</p>

@@ -54,6 +54,24 @@ test("isian diperiksa, disimpan, lalu skenario tampil", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^Batas pesta Rp/ })).toBeVisible();
 });
 
+test("rencana contoh bisa langsung dipakai dari layar pertama Profil", async ({ page }) => {
+  await page.goto("/profil");
+  const pakai = tombol(page, "Pakai angka ini");
+  await expect(pakai).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("300 tamu").first()).toBeVisible();
+
+  // isian yang salah ada jauh di bawah, jadi layarnya harus pindah ke sana
+  const gaji = page.getByLabel("Gaji gabungan");
+  await gaji.fill("0");
+  await pakai.click();
+  await expect(gaji).toBeFocused();
+  await expect(gaji).toBeInViewport();
+  await gaji.fill("13500000");
+  await pakai.click();
+  await expect(page).toHaveURL(/\/skenario$/);
+  await expect(page.getByRole("heading", { name: /^Batas pesta Rp/ })).toBeVisible();
+});
+
 test("tenor 40 tahun hanya untuk KPR subsidi, dan turun saat pindah ke KPR biasa", async ({ page }) => {
   await page.goto("/profil");
   const cara = page.getByLabel("Cara beli");
@@ -238,6 +256,47 @@ test("ruang vendor tetap terbuka saat batas pemakaian habis, dan kodenya tidak a
   expect(alamat.join()).not.toContain(kode);
 });
 
+test("perbandingan vendor tetap ada setelah dimuat ulang, dan kosong lagi saat rencana berubah", async ({ page }) => {
+  const harga: Record<string, [number, number]> = { "Katering A": [51_000_000, 15_000_000], "Katering B": [58_000_000, 1_000_000] };
+  await page.route("**/penawaran-manual", async (rute) => {
+    const isi = rute.request().postDataJSON() as { vendor_nama: string; kategori: string; isi_chat_penawaran: string };
+    const [paket, tambahan] = harga[isi.vendor_nama];
+    const skor = { skor: 70, tingkat_risiko: "sedang", total_paket_utama: paket, total_biaya_tambahan: tambahan, jumlah_biaya_tersembunyi: 1, jumlah_perlu_ditanyakan: 0, pertanyaan_wajib: [] };
+    const penawaran = { id: `uji-${isi.vendor_nama}`, vendor_nama: isi.vendor_nama, kategori: isi.kategori, sumber: "manual", isi_asli: isi.isi_chat_penawaran, biaya: [] };
+    await rute.fulfill({ json: { ok: true, data: { penawaran, mode_cadangan: false, vendor_penuh: false, terdeteksi_injeksi: false, total_biaya_terbongkar: paket + tambahan, skor_transparansi: skor } } });
+  });
+  const banding = page.getByRole("list", { name: "Perbandingan katering" });
+  const tersimpan = () => page.evaluate(() => localStorage.getItem("sejalan.tempelan"));
+
+  await page.goto("/penawaran?bandingkan");
+  for (const nama of Object.keys(harga)) {
+    await page.getByLabel("Nama vendor").fill(nama);
+    await page.getByLabel("Isi chat").fill(`Paket dari ${nama} untuk 300 tamu.`);
+    await tombol(page, "Bongkar biayanya").click();
+    await expect(page.getByRole("heading", { name: nama }).first()).toBeVisible();
+  }
+  await expect(banding.getByRole("heading")).toHaveText(["Katering B", "Katering A"]);
+  await page.reload();
+  await expect(banding.getByRole("heading")).toHaveText(["Katering B", "Katering A"]);
+  await expect(banding.getByText("Rp66 juta")).toBeVisible();
+
+  // versi rencana naik, jadi angka yang lama tidak berlaku lagi
+  await page.goto("/profil");
+  await page.getByLabel("Jumlah tamu").fill("250");
+  await tombol(page, "Susun skenario").click();
+  await expect(page).toHaveURL(/\/skenario$/);
+  await page.goto("/penawaran?bandingkan");
+  await expect(tombol(page, "Coba 3 vendor contoh")).toBeVisible();
+  await expect(banding).toHaveCount(0);
+
+  expect(await tersimpan()).not.toBeNull();
+  await page.goto("/profil");
+  await tombol(page, "Keluar dari perangkat ini").click();
+  await tombol(page, "Ya, keluar").click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await tersimpan()).toBeNull();
+});
+
 test("keluarga dan pasangan diberi tahu bahwa tautan masukan hanya untuk sekali kirim", async ({ page }) => {
   const kode = "KODE-UJI-KELUARGA-0001";
   await page.route("**/api-sejalan/**/tautan-keluarga", (rute) =>
@@ -245,6 +304,7 @@ test("keluarga dan pasangan diberi tahu bahwa tautan masukan hanya untuk sekali 
   );
   const keterangan = page.getByText("Satu tautan hanya bisa dipakai untuk sekali kirim.");
   await page.goto("/profil");
+  await page.getByText("Undang masukan keluarga").click();
   await expect(keterangan).toBeVisible();
   await page.getByLabel("Nama pihak keluarga").fill("Orang Tua");
   await tombol(page, "Buat tautan").click();

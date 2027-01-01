@@ -8,6 +8,7 @@ import rumahContohRaw from "@/data/rumah-contoh.json";
 import { KATALOG_REKAMAN, KPR_KOSONG, WILAYAH, gambarRumah, gantiCaraBeli, kprDariKatalog, kprDariRumahTerdekat, kunciRumah, rentangHarga, saringKatalog } from "@/data/katalog";
 import { buatKlienContoh } from "@/data/klien-contoh";
 import type { ItemKatalogRumah } from "@/data/tipe";
+import { AsalHarga } from "@/komponen/rumah/AsalHarga";
 import { RumahDipilih } from "@/komponen/rumah/RumahDipilih";
 
 const BI_URL = "https://www.bi.go.id/id/publikasi/laporan/Pages/SHPR_Tw_III_2026.aspx";
@@ -41,6 +42,15 @@ describe("katalog rumah", () => {
         expect(item.sumber_url).toMatch(item.harga_min === item.harga_maks ? /^https:\/\/sikumbang\.tapera\.go\.id\/lokasi-perumahan\/\w+$/ : /^https:\/\/sikumbang\.tapera\.go\.id\/$/);
       }
     }
+  });
+
+  it("tautan harga perkiraan tidak disebut sumber, karena angkanya disusun tim", () => {
+    const tampil = (status: string) => renderToStaticMarkup(createElement(AsalHarga, { rumah: KATALOG_REKAMAN.find((x) => x.status === status)! }));
+    expect(tampil("perkiraan")).toContain("Perkiraan tim, 24 Des 2026");
+    expect(tampil("perkiraan")).toContain("Acuan tren harga");
+    expect(tampil("perkiraan")).not.toContain("Sumber");
+    expect(tampil("terverifikasi")).toContain("Acuan resmi");
+    expect(tampil("terverifikasi")).toContain("Sumber");
   });
 
   it("rumah di rekaman beranda sama dengan isi katalog", () => {

@@ -16,6 +16,7 @@ Tambahkan baris baru di bawah. Jangan menghapus keputusan lama; tulis penggantin
 | 23 Des 2026 | Narasi website netral soal membeli rumah | Website membantu pasangan menentukan, bukan mendorong mereka membeli rumah |
 | 24 Des 2026 | Pesan utama adalah biaya vendor di luar brosur. Rumah menjadi akibatnya | Dua pesan yang setara membuat produk sulit dijelaskan dalam satu kalimat |
 | 24 Des 2026 | Bukti masalah memakai data publik, menggantikan wawancara 5 pasangan | Keputusan tim. Guidebook menerima data atau fakta lapangan |
+| 30 Des 2026 | Judul rumah di beranda menjadi "Rencana rumah setelah pesta", menggantikan "Habis pesta, rumahnya mana?" | Judul lama terkesan menyindir orang tertentu. Teks di website harus halus dan tidak menghakimi |
 
 ## Belum diputuskan
 

@@ -126,11 +126,13 @@ function Formulir() {
     setDicoba(false);
   }
 
-  async function lanjut() {
+  async function lanjut(dariAtas = false) {
     setDicoba(true);
     const salah = berubah ? periksaIsian({ pesta, profil, kpr, masukan: p.masukan }) : [];
     if (salah.length) {
       if (salah.some((k) => KOLOM_RINCI.includes(k.kolom))) setRinci(true);
+      // daftar kesalahannya ada di akhir formulir, jadi tidak terlihat dari tombol di atas
+      if (dariAtas) keKolom(salah[0].kolom);
       return;
     }
     // hitungan versi ini bisa belum ada bila penyimpanan sebelumnya terputus
@@ -167,7 +169,9 @@ function Formulir() {
         {terkunci || contoh ? (
           <div className="flex flex-col gap-3 rounded-kartu bg-merek-pucat p-4 md:flex-row md:items-center md:px-5">
             <p className="flex-1">{contoh ? "Ini rekaman contoh, jadi angkanya tidak bisa diubah." : "Rencana sudah terkunci. Buat versi baru untuk mengubah angka."}</p>
-            {contoh ? null : (
+            {contoh ? (
+              <Tombol onClick={() => void lanjut()}>Pakai angka ini</Tombol>
+            ) : (
               <Tombol jenis="garis" disabled={sibuk !== null} onClick={() => void bukaVersiBaru()}>
                 Buat versi baru
               </Tombol>
@@ -181,7 +185,20 @@ function Formulir() {
           </p>
         )}
 
-        <ModeNyataKartu />
+        <ModeNyataKartu
+          pintas={
+            terkunci || modeNyata
+              ? undefined
+              : {
+                  angka: [
+                    { label: "Tabungan", nilai: rupiahSingkat(profil.tabungan) },
+                    { label: "Pesta", nilai: `${pesta.target_tamu} tamu` },
+                    { label: "Harga rumah", nilai: rupiahSingkat(kpr.harga_rumah) },
+                  ],
+                  onLanjut: () => void lanjut(true),
+                }
+          }
+        />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:gap-7">
           <div className="flex flex-col gap-4 lg:w-[60%] lg:shrink-0 md:gap-7">

@@ -144,7 +144,7 @@ Semua pemeriksaan ini, ditambah `npm audit`, berjalan otomatis di setiap pull re
 
 **Alur lengkap:**
 
-1. Di **Profil**, periksa angkanya, lalu tekan **Susun skenario**.
+1. Di **Profil**, tekan **Pakai angka ini**. Kalau angkanya diubah dulu, tekan **Susun skenario** di akhir halaman.
 2. Di **Skenario**, setujui batas pesta sebagai Laki-Laki. Tekan **Lanjut sebagai Perempuan**, lalu setujui juga.
 3. Di **Pesan**, setujui pesan sebagai keduanya. Pesan terkirim ke vendor simulasi.
 4. Di **Penawaran**, lihat biaya di luar brosur dan usulan baru dari agen.

@@ -41,6 +41,10 @@ export const hargaTunggal = (x: ItemKatalogRumah) => x.harga_min === x.harga_mak
 
 export const rentangHarga = (x: ItemKatalogRumah) => (hargaTunggal(x) ? rupiahSingkat(x.harga_maks, 2) : `${rupiahSingkat(x.harga_min, 2)} – ${rupiahSingkat(x.harga_maks, 2)}`);
 
+/** Harga perkiraan disusun tim, jadi tautannya hanya acuan tren harga, bukan sumber angkanya. */
+export const asalHarga = (x: ItemKatalogRumah) =>
+  x.status === "terverifikasi" ? { label: "Acuan resmi", tautan: "Sumber" } : { label: "Perkiraan tim", tautan: "Acuan tren harga" };
+
 export type GambarRumah = "rumah-kecil" | "rumah-sedang" | "rumah-besar" | "apartemen";
 
 /** Ilustrasi menurut luas bangunan. Bukan foto rumah yang sebenarnya. */

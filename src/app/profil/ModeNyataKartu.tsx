@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, Plus, Users } from "lucide-react";
+import { ChevronDown, Link2, Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { useDataRencana } from "@/data/rencana";
 import type { TautanKeluarga, UndanganPasangan } from "@/data/tipe";
@@ -24,11 +24,14 @@ const WILAYAH = [
   "Kab. Bekasi",
 ].map((w) => ({ nilai: w, label: w }));
 
+/** Angka utama rencana contoh, dan jalan ke skenario tanpa menggulir sampai akhir formulir. */
+export type PintasContoh = { angka: { label: string; nilai: string }[]; onLanjut: () => void };
+
 /**
  * Pengatur Mode Contoh vs Mode Nyata (2 Perangkat), daftar rencana aktif,
  * serta pembuat tautan undangan pasangan (/gabung) dan keluarga (/keluarga).
  */
-export function ModeNyataKartu() {
+export function ModeNyataKartu({ pintas }: { pintas?: PintasContoh }) {
   const {
     data,
     daftarRencana,
@@ -76,9 +79,45 @@ export function ModeNyataKartu() {
     }
   }
 
+  const undangKeluarga = (
+    <>
+      <p className="t-mini text-teks-redup">Satu tautan hanya bisa dipakai untuk sekali kirim.</p>
+      {tautanKeluarga ? (
+        <div className="flex flex-col gap-2">
+          <p className="t-mini break-all rounded-kontrol bg-permukaan px-3 py-2 font-mono">{urlKeluarga}</p>
+          <TombolSalin jenis="merek" teks={urlKeluarga} label={`Salin tautan (${tautanKeluarga.nama})`} selesai="Tautan tersalin" className="px-4 text-sm" />
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="text"
+            aria-label="Nama pihak keluarga"
+            maxLength={60}
+            value={namaKeluarga}
+            onChange={(e) => setNamaKeluarga(e.target.value)}
+            placeholder="Mis. Orang Tua"
+            className="min-h-12 min-w-36 flex-1 rounded-kontrol border border-garis-kuat bg-permukaan px-3 text-base text-teks md:text-sm"
+          />
+          <Tombol
+            jenis="garis"
+            disabled={sibuk !== null || namaKeluarga.trim().length < 2}
+            onClick={async () => {
+              const h = await buatTautanKeluarga(namaKeluarga.trim());
+              if (h) setTautanKeluarga(h);
+            }}
+            className="px-4 text-sm"
+          >
+            <Link2 className="size-4" aria-hidden />
+            {sibuk === "tautan_keluarga" ? "..." : "Buat tautan"}
+          </Tombol>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <Kartu>
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-8">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="t-h3 flex items-center gap-2">
@@ -92,11 +131,28 @@ export function ModeNyataKartu() {
               ? calonB.terhubung_perangkat
                 ? `${calonB.nama} sudah terhubung di perangkatnya. Batas dana rahasia terpisah otomatis di server.`
                 : `Undang ${calonB.nama} lewat tautan agar mengisi batas rahasia dan menyetujui dari HP-nya sendiri.`
-              : "Kamu bisa mencoba langsung di 1 perangkat, atau mulai Rencana Nyata 2 perangkat bersama pasanganmu."}
+              : pintas
+                ? "Angkanya sudah terisi. Langsung pakai, atau ubah dulu di bawah."
+                : "Kamu bisa mencoba langsung di 1 perangkat, atau mulai Rencana Nyata 2 perangkat bersama pasanganmu."}
           </p>
+          {pintas ? (
+            <dl className="mt-3 grid grid-cols-3 gap-2 md:flex md:gap-9">
+              {pintas.angka.map((a) => (
+                <div key={a.label} className="min-w-0">
+                  <dt className="t-mini text-teks-redup">{a.label}</dt>
+                  <dd className="font-bold wrap-anywhere tabular-nums">{a.nilai}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 md:shrink-0">
+          {pintas ? (
+            <Tombol disabled={sibuk !== null} onClick={pintas.onLanjut} className="max-md:w-full">
+              {sibuk === "simpan" ? "Menyimpan..." : "Pakai angka ini"}
+            </Tombol>
+          ) : null}
           {daftarRencana.length > 1 ? (
             <select
               aria-label="Pilih rencana aktif"
@@ -112,7 +168,7 @@ export function ModeNyataKartu() {
               ))}
             </select>
           ) : null}
-          <Tombol jenis={modeNyata ? "garis" : "merek"} disabled={sibuk !== null} onClick={() => setBukaBuat((v) => !v)} className="px-4 text-sm">
+          <Tombol jenis={modeNyata || pintas ? "garis" : "merek"} disabled={sibuk !== null} onClick={() => setBukaBuat((v) => !v)} className={pintas ? "max-md:w-full" : "px-4 text-sm"}>
             <Plus className="size-4" aria-hidden />
             {bukaBuat ? "Tutup formulir" : "Mulai rencana nyata"}
           </Tombol>
@@ -139,73 +195,49 @@ export function ModeNyataKartu() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 border-t border-garis pt-4 md:grid-cols-2">
-        <div className="flex flex-col gap-2.5 rounded-kontrol bg-permukaan-2 p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="t-kecil font-semibold">Undang pasangan (HP kedua)</span>
-            {modeNyata ? (
-              <Pil nada={calonB.terhubung_perangkat ? "aman" : "perhatian"}>
-                {calonB.terhubung_perangkat ? "Terhubung" : "Menunggu"}
-              </Pil>
-            ) : null}
-          </div>
-          {undangan ? (
-            <div className="flex flex-col gap-2">
-              <p className="t-mini break-all rounded-kontrol bg-permukaan px-3 py-2 font-mono">{urlGabung}</p>
-              {undangan.berlaku_sampai ? <p className="t-mini text-teks-redup">Berlaku sampai {tanggalPendek(undangan.berlaku_sampai)}.</p> : null}
-              <TombolSalin jenis="merek" teks={urlGabung} label="Salin tautan pasangan" selesai="Tautan tersalin" className="px-4 text-sm" />
+      {modeNyata ? (
+        <div className="grid grid-cols-1 gap-3 border-t border-garis pt-4 md:grid-cols-2">
+          <div className="flex flex-col gap-2.5 rounded-kontrol bg-permukaan-2 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="t-kecil font-semibold">Undang pasangan (HP kedua)</span>
+              <Pil nada={calonB.terhubung_perangkat ? "aman" : "perhatian"}>{calonB.terhubung_perangkat ? "Terhubung" : "Menunggu"}</Pil>
             </div>
-          ) : (
-            <Tombol
-              jenis="garis"
-              disabled={sibuk !== null || !modeNyata}
-              onClick={async () => {
-                const h = await buatUndanganPasangan();
-                if (h) setUndangan(h);
-              }}
-              className="px-4 text-sm"
-            >
-              <Link2 className="size-4" aria-hidden />
-              {modeNyata ? (sibuk === "undangan" ? "Membuat..." : "Buat tautan pasangan") : "Aktif di Mode Nyata"}
-            </Tombol>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-2.5 rounded-kontrol bg-permukaan-2 p-3.5">
-          <span className="t-kecil font-semibold">Undang masukan keluarga (tanpa login)</span>
-          <p className="t-mini text-teks-redup">Satu tautan hanya bisa dipakai untuk sekali kirim.</p>
-          {tautanKeluarga ? (
-            <div className="flex flex-col gap-2">
-              <p className="t-mini break-all rounded-kontrol bg-permukaan px-3 py-2 font-mono">{urlKeluarga}</p>
-              <TombolSalin jenis="merek" teks={urlKeluarga} label={`Salin tautan (${tautanKeluarga.nama})`} selesai="Tautan tersalin" className="px-4 text-sm" />
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                aria-label="Nama pihak keluarga"
-                maxLength={60}
-                value={namaKeluarga}
-                onChange={(e) => setNamaKeluarga(e.target.value)}
-                placeholder="Mis. Orang Tua"
-                className="min-h-12 min-w-36 flex-1 rounded-kontrol border border-garis-kuat bg-permukaan px-3 text-base text-teks md:text-sm"
-              />
+            {undangan ? (
+              <div className="flex flex-col gap-2">
+                <p className="t-mini break-all rounded-kontrol bg-permukaan px-3 py-2 font-mono">{urlGabung}</p>
+                {undangan.berlaku_sampai ? <p className="t-mini text-teks-redup">Berlaku sampai {tanggalPendek(undangan.berlaku_sampai)}.</p> : null}
+                <TombolSalin jenis="merek" teks={urlGabung} label="Salin tautan pasangan" selesai="Tautan tersalin" className="px-4 text-sm" />
+              </div>
+            ) : (
               <Tombol
                 jenis="garis"
-                disabled={sibuk !== null || namaKeluarga.trim().length < 2}
+                disabled={sibuk !== null}
                 onClick={async () => {
-                  const h = await buatTautanKeluarga(namaKeluarga.trim());
-                  if (h) setTautanKeluarga(h);
+                  const h = await buatUndanganPasangan();
+                  if (h) setUndangan(h);
                 }}
                 className="px-4 text-sm"
               >
                 <Link2 className="size-4" aria-hidden />
-                {sibuk === "tautan_keluarga" ? "..." : "Buat tautan"}
+                {sibuk === "undangan" ? "Membuat..." : "Buat tautan pasangan"}
               </Tombol>
-            </div>
-          )}
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2.5 rounded-kontrol bg-permukaan-2 p-3.5">
+            <span className="t-kecil font-semibold">Undang masukan keluarga (tanpa login)</span>
+            {undangKeluarga}
+          </div>
         </div>
-      </div>
+      ) : (
+        <details className="group rounded-kontrol border border-garis">
+          <summary className="t-kecil flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 py-2.5 font-semibold">
+            Undang masukan keluarga
+            <ChevronDown className="size-5 shrink-0 text-merek transition-transform duration-200 group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="flex flex-col gap-2.5 px-4 pb-4 md:max-w-[560px]">{undangKeluarga}</div>
+        </details>
+      )}
     </Kartu>
   );
 }

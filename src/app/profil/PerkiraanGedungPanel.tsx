@@ -72,7 +72,7 @@ export function PerkiraanGedungPanel({
                 <ul className="flex flex-col gap-2.5">
                   {opsi.acuan_vendor_nyata.map((item) => {
                     const nada = item.masuk_kriteria === true ? "aman" : item.masuk_kriteria === false ? "buruk" : "merek";
-                    const labelStatus = item.masuk_kriteria === true ? "Masuk kriteria" : item.masuk_kriteria === false ? "Lewat anggaran" : "Belum ada acuan";
+                    const labelStatus = item.masuk_kriteria === true ? "Masuk kriteria" : item.masuk_kriteria === false ? "Lewat anggaran" : "Belum dinilai";
                     const rentang =
                       item.harga_min === item.harga_maks
                         ? rupiahSingkat(item.harga_min)

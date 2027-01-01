@@ -8,6 +8,7 @@ import { GalatApi, KODE_TERPUTUS, buatKlienLangsung, type BuatRencanaBaru, type 
 import { klienTanpaNama } from "./nama-peran";
 import { KUNCI_RENCANA_AKTIF, PEMBUKA_TAMU_BARU, ambilDenganAwal, ambilIsi, buka, sasaranAwal, simpanSasaran, type Sasaran } from "./pembuka";
 import { keluarSesi, sesiBaruSajaBerganti, sesiTamu, siapkanPustakaLogin, tamuBaru, tokenTersimpan } from "./sesi";
+import { bacaTempelan, kunciTempelan, simpanTempelan, tambahTempelan } from "./tempelan";
 import type {
   AcaraStreamAgen,
   AksiDisarankan,
@@ -147,7 +148,7 @@ type NilaiRencana = {
   gantiPesan: (isi: DrafPesan) => Promise<boolean>;
   buatDrafNego: (isi?: { penawaran_id?: string; nada?: NadaNegosiasi; catatan_tambahan?: string; saluran?: SaluranPesan; email_tujuan?: string }) => Promise<boolean>;
   kunci: () => Promise<boolean>;
-  /** Penawaran tempelan yang dihitung dengan angka rencana saat ini. Kosong lagi begitu rencana berubah versi. */
+  /** Penawaran tempelan yang dihitung dengan angka rencana saat ini. Tetap ada setelah dimuat ulang, dan kosong lagi begitu rencana berubah versi. */
   bandingan: HasilManual[];
   hapusBandingan: (penawaranId: string) => void;
   bedahManual: (isi: { vendor_nama: string; kategori: Kategori; isi_chat_penawaran: string }) => Promise<HasilManual | null>;
@@ -187,6 +188,7 @@ export function simpanRencanaAktifLokal(id: string) {
 
 function lupakanRencanaAktifLokal() {
   simpanSasaran(null);
+  simpanTempelan([]);
   try {
     sessionStorage.removeItem(KUNCI_RENCANA_AKTIF);
   } catch {
@@ -230,7 +232,8 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
   const [infoPortal, setInfoPortal] = useState<InfoPortalVendor | null>(null);
   const [emailGagal, setEmailGagal] = useState<NilaiRencana["emailGagal"]>(null);
   const [catatanVendor, setCatatanVendor] = useState<string | null>(null);
-  const [tempelan, setTempelan] = useState<{ kunci: string; hasil: HasilManual }[]>([]);
+  const [tempelan, setTempelan] = useState(bacaTempelan);
+  useEffect(() => simpanTempelan(tempelan), [tempelan]);
 
   const idRencana = useRef<string | null>(null);
   const terkini = useRef<{ data: DataRencana | null; peran: Calon }>({ data: null, peran: PERAN_AWAL });
@@ -360,7 +363,10 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
     }
     // status sudah maju, misalnya agen selesai di server walau sambungannya putus
     if (lama && lama.rencana.status !== rencana.status) setGalatAgen(null);
-    if (!sebelumnya && sesiBaruSajaBerganti()) setGalat("Sesi lama di perangkat ini sudah berakhir, jadi rencana sebelumnya tidak bisa dibuka lagi di sini. Yang tampil sekarang rencana contoh yang baru.");
+    if (!sebelumnya && sesiBaruSajaBerganti()) {
+      setTempelan([]);
+      setGalat("Sesi lama di perangkat ini sudah berakhir, jadi rencana sebelumnya tidak bisa dibuka lagi di sini. Yang tampil sekarang rencana contoh yang baru.");
+    }
     return rencana;
   }, []);
 
@@ -464,7 +470,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
   }, []);
 
   const modeNyata = data?.rencana.mode_demo === false;
-  const kunciHitungan = data ? `${data.rencana.id}-${data.rencana.versi}` : "";
+  const kunciHitungan = data ? kunciTempelan(data.rencana.id, data.rencana.versi) : "";
   const bandingan = useMemo(() => tempelan.filter((x) => x.kunci === kunciHitungan).map((x) => x.hasil), [tempelan, kunciHitungan]);
 
   const aksiDisarankan = useMemo(() => (saranAksi.kunci === kunciHitungan ? saranAksi.aksi : []), [saranAksi, kunciHitungan]);
@@ -770,8 +776,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
         await kerjakan("manual", async (klien, d) => {
           const h = await klien.penawaranManual(d.rencana.id, { ...isi, isi_chat_penawaran: rapikanChatVendor(isi.isi_chat_penawaran) });
           hasil = h;
-          const sama = (x: HasilManual) => x.penawaran.vendor_nama === h.penawaran.vendor_nama && x.penawaran.kategori === h.penawaran.kategori;
-          setTempelan((lalu) => [...lalu.filter((x) => !sama(x.hasil)), { kunci: `${d.rencana.id}-${d.rencana.versi}`, hasil: h }].slice(-8));
+          setTempelan((lalu) => tambahTempelan(lalu, { kunci: kunciTempelan(d.rencana.id, d.rencana.versi), hasil: h }));
         });
         return hasil;
       },
@@ -784,6 +789,7 @@ export function PenyediaRencana({ children }: { children: ReactNode }) {
         kosongkanHasilAgen();
         return kerjakan("ulang", async (klien, d) => {
           await klien.aturUlang(d.rencana.id);
+          setTempelan([]);
           // pihak dibuat ulang di server, jadi pengenal lama tidak berlaku
           idRencana.current = null;
           terkini.current = { ...terkini.current, data: null };

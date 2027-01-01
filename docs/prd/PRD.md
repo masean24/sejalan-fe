@@ -2,7 +2,7 @@
 
 Website yang membantu calon pengantin membongkar biaya vendor di luar brosur, menyepakati pesta yang sanggup dibayar, dan melihat dampaknya ke rencana rumah.
 
-Product Requirements Document, draf 4, 24 Desember 2026. Menggantikan draf 3, yang masih memakai nama JanjiSama.  
+Product Requirements Document, draf 4, 24 Desember 2026, diperbarui 30 Desember 2026. Menggantikan draf 3, yang masih memakai nama JanjiSama.  
 Lomba: Tech League 2026, cabang Software Development (GDGoC IPB University).
 
 > **Pesan utama:** vendor termurah di brosur belum tentu vendor termurah sebenarnya.
@@ -121,7 +121,7 @@ Aturan fitur rumah:
 
 P0 wajib ada saat pengumpulan. P1 dikerjakan jika semua P0 stabil.
 
-| Kode | Fitur | Dianggap selesai jika | Prioritas | Keadaan 24 Des |
+| Kode | Fitur | Dianggap selesai jika | Prioritas | Keadaan 30 Des |
 | --- | --- | --- | --- | --- |
 | F1 | **Profil dana.** Tabungan, gaji, setoran, utang, dana darurat, dan target rumah. | Dana darurat tidak pernah terpakai oleh skenario. | P0 | Berjalan |
 | F2 | **Rencana KPR biasa.** Uang muka, tenor, bunga promo, dan bunga setelahnya. | Cicilan sebelum dan sesudah promo sama dengan hitungan pembanding. | P0 | Berjalan |
@@ -129,7 +129,7 @@ P0 wajib ada saat pengumpulan. P1 dikerjakan jika semua P0 stabil.
 | F4 | **Tiga skenario.** Pesta, sisa dana, waktu dana awal siap, dan cicilan. | Semua angka ikut berubah saat pesta atau KPR diubah. | P0 | Berjalan |
 | F5 | **Masukan terpisah.** Hal wajib, hal yang bisa ditawar, dan batas dana rahasia. | Batas rahasia tidak muncul di layar atau pesan pihak lain. | P0 | Berjalan |
 | F6 | **Pencari benturan.** | Setiap benturan menyebut syaratnya. | P0 | Berjalan |
-| F7 | **Data harga.** | Setiap harga menampilkan kota atau kabupaten, sumber, tanggal, dan status. | P0 | Berjalan. Sumbernya perlu dibereskan (bagian 12) |
+| F7 | **Data harga.** | Setiap harga menampilkan kota atau kabupaten, sumber, tanggal, dan status. | P0 | Berjalan. 31 dari 52 harga rumah masih perkiraan tim (bagian 12) |
 | F8 | **Permintaan penawaran.** | Tidak ada pesan terkirim tanpa persetujuan. | P0 | Berjalan |
 | F9 | **Pembongkar biaya.** | Setiap biaya menunjuk ke kalimat asalnya. Yang tidak jelas ditandai "Tanyakan". | P0 | Berjalan |
 | F10 | **Susun ulang.** | Usulan baru muncul beserta alasannya. | P0 | Berjalan |
@@ -181,11 +181,11 @@ Tujuan agen: cari rencana yang memenuhi syarat wajib, menjaga dana darurat, tida
 | Kebutuhan | Sumber |
 | --- | --- |
 | Rumah | Katalog kisaran harga per tipe di Jabodetabek, dan isian pengguna |
-| Vendor | Chat yang ditempel pengguna. Vendor di mode contoh fiktif dan diberi label |
+| Vendor | Chat yang ditempel pengguna. Vendor yang ditanyai di mode contoh fiktif dan diberi label. Harga acuannya memakai nama usaha asli beserta tautannya |
 | Bunga KPR | Isian pengguna, dengan asumsi contoh yang tertulis di layar |
 | Syarat subsidi | Informasi publik BP Tapera dan Kementerian PKP, beserta tanggalnya |
 
-Harga antardaerah bisa jauh berbeda, jadi setiap harga mencatat kota atau kabupatennya. Data yang bukan acuan resmi diberi label "Perkiraan pasar".
+Harga antardaerah bisa jauh berbeda, jadi setiap harga mencatat kota atau kabupatennya. Harga yang disusun tim diberi label "Perkiraan tim", dan tautannya disebut acuan tren, bukan sumber.
 
 ## 8. Rancangan teknis
 
@@ -250,7 +250,7 @@ Rencana setelah lomba:
 | Pesaing perencana nikah ber-AI, seperti DaVinci dan BridePlan [11] | Fokus pada total sebenarnya. **Fitur pesaing masih perlu dicoba langsung** |
 | Harga paket tidak dikenali dari sebagian tulisan, misalnya "sewa ballroom" | Website tetap menampilkan totalnya dan mengatakan harga paketnya belum dikenali |
 | Pajak untuk vendor selain katering kadang tidak terhitung nilainya | Tetap ditandai "Tanyakan", tidak dihilangkan |
-| 31 dari 34 harga rumah mencantumkan Rumah123, yang melarang *scraping* [12] | Pastikan cara pengambilannya, atau ganti sumbernya sebelum 1 Januari |
+| 31 dari 52 harga rumah adalah perkiraan tim, terutama rumah bekas dan siap huni | Diberi label "Perkiraan tim". Harga pengembang memakai halaman proyeknya di SiKumbang BP Tapera |
 | Banyak pengunjung sekaligus membuat layanan AI membatasi permintaan | Aturan tetap mengambil alih sementara dengan label |
 
 ## 13. Keputusan yang masih terbuka
@@ -258,6 +258,7 @@ Rencana setelah lomba:
 1. Nama Sejalan, setelah domain dan mereknya dicek.
 2. Lisensi repositori.
 3. Apakah panitia menerima dua repositori.
+4. Pemakaian nama usaha asli di harga acuan vendor saat demo.
 
 ## Sumber
 
@@ -272,4 +273,3 @@ Rencana setelah lomba:
 9. Medcom, 2 Maret 2026. [Rumah subsidi 2026: bunga 5% dan syarat FLPP](https://www.medcom.id/properti/news-properti/4KZQOZ6k-rumah-subsidi-2026-bunga-5-dan-syarat-terbaru-flpp).
 10. detikJabar, 20 Juni 2026. [Batas gaji rumah subsidi per zona](https://www.detik.com/jabar/berita/d-8539578/aturan-baru-rumah-subsidi-warga-bergaji-rp14-juta-kini-masuk-kategori-mbr).
 11. [DaVinci](https://www.davinciplanner.com/) dan [BridePlan](https://planner.bridehavior.com/), berdasarkan klaim di situs masing-masing.
-12. Rumah123. [Ketentuan penggunaan](https://www.rumah123.com/en/terms-of-use/).

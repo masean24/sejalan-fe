@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUKTI, orangDisorot } from "@/data/bukti";
 import { CONTOH_CHAT } from "@/data/contoh-chat";
+import { bacaTempelan, kunciTempelan, simpanTempelan, tambahTempelan, type Tempelan } from "@/data/tempelan";
 import type { HasilManual, Kategori } from "@/data/tipe";
 import { bandingkanVendor, tanpaIstilah } from "@/data/turunan";
 import { menyebutPenuh, rapikanChatVendor } from "@/lib/teks-vendor";
@@ -43,6 +44,52 @@ describe("perbandingan vendor", () => {
     expect(bandingkanVendor([katering, hasil("B", 20_000_000, 0, { kategori: "gedung" })])).toEqual([]);
     expect(bandingkanVendor([katering, { ...hasil("C", 0, 0), total_biaya_terbongkar: 0 }])).toEqual([]);
     expect(bandingkanVendor([katering, { ...hasil("D", 40_000_000, 0), skor_transparansi: undefined }])).toEqual([]);
+  });
+});
+
+describe("perbandingan tersimpan di browser", () => {
+  const isi = new Map<string, string>();
+  beforeEach(() => {
+    isi.clear();
+    vi.stubGlobal("window", globalThis);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => isi.get(k) ?? null, setItem: (k: string, v: string) => void isi.set(k, v), removeItem: (k: string) => void isi.delete(k) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const kunci = kunciTempelan("aa-bb", 1);
+  const nama = (daftar: Tempelan[]) => daftar.map((x) => `${x.kunci} ${x.hasil.penawaran.vendor_nama} ${x.hasil.total_biaya_terbongkar}`);
+
+  it("hasil yang disimpan terbaca lagi, dan daftar kosong menghapus simpanannya", () => {
+    simpanTempelan([{ kunci, hasil: hasil("Melati", 51_000_000, 15_210_000) }]);
+    expect(nama(bacaTempelan())).toEqual(["aa-bb-1 Melati 66210000"]);
+    simpanTempelan([]);
+    expect(isi.size).toBe(0);
+    expect(bacaTempelan()).toEqual([]);
+  });
+
+  it.each(["bukan json", "null", "{}", "[null]", '[{"kunci":"x"}]', '[{"kunci":"x","hasil":{"penawaran":{"id":"1"}}}]'])("simpanan rusak diabaikan: %s", (rusak) => {
+    isi.set("sejalan.tempelan", rusak);
+    expect(bacaTempelan()).toEqual([]);
+  });
+
+  it("vendor yang sama diganti, dan hasil dari versi lama dibuang", () => {
+    let daftar: Tempelan[] = [];
+    const tambah = (k: string, h: HasilManual) => (daftar = tambahTempelan(daftar, { kunci: k, hasil: h }));
+    tambah(kunci, hasil("Melati", 50_000_000, 0));
+    tambah(kunci, hasil("Kenanga", 58_500_000, 0));
+    tambah(kunci, hasil("Melati", 51_000_000, 0));
+    tambah(kunci, hasil("Melati", 9_000_000, 0, { kategori: "rias" }));
+    expect(nama(daftar)).toEqual(["aa-bb-1 Kenanga 58500000", "aa-bb-1 Melati 51000000", "aa-bb-1 Melati 9000000"]);
+    // rencana lain tidak ikut terhapus
+    tambah(kunciTempelan("cc-dd", 3), hasil("Melati", 40_000_000, 0));
+    tambah(kunciTempelan("aa-bb", 2), hasil("Cempaka", 54_000_000, 0));
+    expect(nama(daftar)).toEqual(["cc-dd-3 Melati 40000000", "aa-bb-2 Cempaka 54000000"]);
+  });
+
+  it("menyimpan paling banyak delapan vendor", () => {
+    const daftar = Array.from({ length: 12 }, (_, i) => hasil(`V${i}`, 1_000_000, 0)).reduce<Tempelan[]>((d, h) => tambahTempelan(d, { kunci, hasil: h }), []);
+    expect(daftar).toHaveLength(8);
+    expect(daftar.at(-1)?.hasil.penawaran.vendor_nama).toBe("V11");
   });
 });
 
@@ -91,7 +138,11 @@ it("jumlah orang yang disorot sesuai kata hampir", () => {
   }
 });
 
-it("istilah teknis dalam kurung tidak ikut tampil", () => {
+it("istilah teknis dari backend tidak ikut tampil", () => {
+  expect(tanpaIstilah("Agen Penjaga Hunian (Self-Correction)")).toBe("Agen Penjaga Hunian");
+  expect(tanpaIstilah("Goal-Seeking Solver: sesuaikan ke 250 tamu (tanpa lembur) agar target hunian tetap ≤ 20 bulan")).toBe("Sesuaikan ke 250 tamu (tanpa lembur) supaya dana rumah siap paling lama 20 bulan");
+  expect(tanpaIstilah("Audit biaya sebenarnya (+Rp15.000.000) melewati batas 20 bulan")).toBe("Biaya sebenarnya (+Rp15.000.000) melewati batas 20 bulan");
+  expect(tanpaIstilah("Uji opsi efisiensi menengah (250 tamu)")).toBe("Coba pilihan yang lebih kecil (250 tamu)");
   expect(tanpaIstilah("Agen Mediator Pasangan (Zero-Knowledge)")).toBe("Agen Mediator Pasangan");
   expect(tanpaIstilah("Agen Auditor & Negosiator Vendor (Red-Team)")).toBe("Agen Auditor & Negosiator Vendor");
   expect(tanpaIstilah("Gedung (aula)")).toBe("Gedung (aula)");
