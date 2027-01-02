@@ -1,8 +1,9 @@
 # Handoff frontend Sejalan
 
-Tanggal: 24 Desember 2026, diperbarui 1 Januari 2027
+Tanggal: 24 Desember 2026, diperbarui 3 Januari 2027
 Untuk: siapa pun di tim yang melanjutkan `sejalan-fe`
 Kode: commit yang memuat dokumen ini. Versi sebelumnya `fbc8aeb` (27 Desember)
+Mulai dari: [HANDOFF-2027-01-03](HANDOFF-2027-01-03.md), untuk keadaan terakhir kedua repo dan langkah berikutnya
 
 ## 1. Keadaan sekarang
 
@@ -66,9 +67,11 @@ Baca dulu `AGENTS.md`, [STRUKTUR](STRUKTUR.md), [KEPUTUSAN](KEPUTUSAN.md), dan P
 
 ## 3. Menunggu backend
 
-### Usulan katering masih berubah-ubah
+### Usulan katering berubah-ubah
 
-Ini perlu diperbaiki di backend sebelum video direkam. Alur tiga katering di rencana contoh diulang 6 kali pada 1 Januari, dengan backend live dan AI sungguhan:
+Perbaikannya sudah ada di cabang `perbaiki-tanda-ragu-ai` di `sejalan-be` (2 Januari), tetapi belum digabung ke `main` dan belum diuji dengan AI sungguhan. Selama belum digabung, hasil di website live masih bisa berbeda-beda.
+
+Sebelum diperbaiki, alur tiga katering di rencana contoh diulang 6 kali pada 1 Januari, dengan backend live dan AI sungguhan:
 
 | Hasil akhir | Berapa kali |
 | --- | --- |
@@ -77,7 +80,7 @@ Ini perlu diperbaiki di backend sebelum video direkam. Alur tiga katering di ren
 
 Penyebabnya, AI sering menandai lembur Rasa Asri `perlu_ditanyakan: true` karena bersyarat ("lewat pukul 21.00"). Padahal angkanya tertulis, Rp3,5 juta, dan sudah masuk total. `perbandingan-vendor.ts` di backend lalu menganggap harga Rasa Asri belum pasti. Website hanya menampilkan hasilnya.
 
-Setelah diperbaiki, ulangi alurnya minimal 5 kali. Hasilnya harus selalu 250 tamu, Rp120 juta, dan 20 bulan.
+Setelah digabung, ulangi alurnya minimal 5 kali sebelum merekam video. Hasilnya harus selalu 250 tamu, Rp120 juta, dan 20 bulan. Langkahnya ada di [HANDOFF-2027-01-03 bagian 3](HANDOFF-2027-01-03.md#3-uji-alur-tiga-katering).
 
 ### Periksa setelah website tayang
 
